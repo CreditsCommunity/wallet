@@ -252,6 +252,7 @@ type BridgeView struct {
 	Book      bridge.Book
 	Mine      []bridge.Ask
 	Buys      []bridge.Credit // in progress
+	Bought    map[int64]bool  // those of them that Exchange has carried out: their CS can be collected
 }
 
 // View reads the screen's data.
@@ -277,8 +278,18 @@ func (b *Bridge) View(ctx context.Context, head time.Time) (*BridgeView, error) 
 	if m, err := read(ctx, b, b.Exchange, bridge.ParseMarket, "getMarket"); err == nil {
 		v.Market = &m
 	}
-	_, v.Buys, err = b.openBuys(ctx)
-	return v, err
+	if _, v.Buys, err = b.openBuys(ctx); err != nil {
+		return nil, err
+	}
+	v.Bought = map[int64]bool{}
+	for _, c := range v.Buys {
+		stage, _, err := b.Buy(ctx, c.ID)
+		if err != nil {
+			return nil, err
+		}
+		v.Bought[c.ID] = stage != BuyWaiting
+	}
+	return v, nil
 }
 
 // openBuys is Token's room for buys and the account's buys not settled yet.

@@ -102,7 +102,7 @@ func (a *app) sendBridge(ctx context.Context, plan *wallet.SendPlan, yes bool, w
 		}
 	}
 	if op.Outcome != wallet.OutcomeDone {
-		err := errors.New(bridgeOutcome(op))
+		err := errors.New(op.Describe())
 		if a.json {
 			return shownError{err}
 		}
@@ -111,43 +111,11 @@ func (a *app) sendBridge(ctx context.Context, plan *wallet.SendPlan, yes bool, w
 	if a.json {
 		return nil
 	}
-	fmt.Fprintln(a.out, bridgeOutcome(op))
+	fmt.Fprintln(a.out, op.Describe())
 	if op.Kind == wallet.KindBridgeWithdraw {
 		fmt.Fprintf(a.out, "claim it on Polygon: %s\n", plan.Bridge.ClaimPage)
 	}
 	return nil
-}
-
-// bridgeOutcome says what became of an operation.
-func bridgeOutcome(o *wallet.BridgeOp) string {
-	switch o.Outcome {
-	case wallet.OutcomeDone:
-		switch o.Kind {
-		case wallet.KindBridgeSell:
-			return fmt.Sprintf("offer %d is open: %s CS at %s csUSDC", o.ID, o.CS, o.Price)
-		case wallet.KindBridgeCancel:
-			return fmt.Sprintf("offer %d is closed: the CS not sold are back in the account", o.ID)
-		case wallet.KindBridgeBuy:
-			return fmt.Sprintf("buy %d is registered, %s csUSDC after the fee: the relayers carry it out in some minutes, then 'bridge collect' receives the CS ('bridge status' shows them)", o.ID, o.Net)
-		case wallet.KindBridgeCollect:
-			return fmt.Sprintf("collected %s CS", o.CS)
-		case wallet.KindBridgeWithdraw:
-			return fmt.Sprintf("withdrawal %d is registered: %s csUSDC to %s", o.ID, o.Net, bridge.ShowEVM(o.To))
-		}
-	case wallet.OutcomeRefused:
-		s := "the bridge refused the " + string(o.Kind) + ": nothing was moved but the network fee"
-		if o.Kind == wallet.KindBridgeSell {
-			s = "the bridge shows no such offer: it was refused and its CS came back, or it was bought whole meanwhile (check the balances)"
-		}
-		return s
-	case wallet.OutcomeNotRecorded:
-		return "the " + string(o.Kind) + " is in no block: it was not carried out"
-	}
-	s := "the outcome of the " + string(o.Kind) + " is not known yet: do not repeat it, 'bridge status' looks for it again"
-	if o.Note != "" {
-		s += " (" + oneLine(o.Note) + ")"
-	}
-	return s
 }
 
 type bridgeRow struct {
@@ -179,54 +147,20 @@ func bridgeOpRow(o *wallet.BridgeOp) bridgeRow {
 	return r
 }
 
-// bridgeState is the bridge's state in a word, and what it means.
-func bridgeState(s bridge.Status) (string, string) {
-	switch {
-	case !s.State.Normal || s.Band.Day < 0:
-		return "not_started", "not started yet"
-	case s.State.Blocked:
-		return "blocked", "BLOCKED: no offers or buys; cancel, collect and withdraw work"
-	case !s.PauseKnown:
-		return "unknown", "the wallet could not read whether it is paused: buys and withdrawals are refused"
-	case s.Pause == bridge.FullPause:
-		return "paused", "PAUSED: no buys or withdrawals"
-	case s.Pause == bridge.SinglePause:
-		return "partly_paused", "PARTLY PAUSED: no buys, only small withdrawals"
-	}
-	return "open", "open"
-}
-
 func (a *app) bridgeStatus(ctx context.Context, account string) error {
 	_, pub, err := a.w.Account(account)
 	if err != nil {
 		return err
 	}
-	b, err := a.w.Bridge(ctx, pub)
+	now, err := a.w.BridgeNow(ctx, pub)
 	if err != nil {
 		return err
 	}
-	st, err := a.w.Node.Status(ctx)
-	if err != nil {
-		return err
+	for _, p := range now.Problems {
+		fmt.Fprintln(os.Stderr, "warning: an operation could not be looked for:", printable(p.Error()))
 	}
-	ops, err := a.w.BridgeOps(pub, b.Exchange)
-	if err != nil {
-		return err
-	}
-	var recent []*wallet.BridgeOp // looked for now
-	for _, o := range ops {
-		if o.Outcome == wallet.OutcomeUnknown {
-			if err := a.w.SettleBridgeOp(ctx, b, o); err != nil {
-				fmt.Fprintln(os.Stderr, "warning: an operation could not be looked for:", printable(err.Error()))
-			}
-			recent = append(recent, o)
-		}
-	}
-	v, err := b.View(ctx, st.HeadTime)
-	if err != nil {
-		return err
-	}
-	state, text := bridgeState(v.Status)
+	v, recent := now.View, now.Settled
+	state, text := v.Status.Describe()
 	band := v.Status.Band
 
 	if a.json {
@@ -241,13 +175,14 @@ func (a *app) bridgeStatus(ctx context.Context, account string) error {
 			Net   string    `json:"csusdc_net"`
 			Price string    `json:"max_price"`
 			At    time.Time `json:"at"`
+			Done  bool      `json:"bought"` // the CS can be collected, Token has not settled it yet
 		}
 		offers, buys, rows := []offer{}, []buy{}, []bridgeRow{}
 		for _, x := range v.Book.Asks {
 			offers = append(offers, offer{x.ID, x.CS.String(), x.Price.String(), x.Owner.Equal(pub)})
 		}
 		for _, x := range v.Buys {
-			buys = append(buys, buy{x.ID, x.Amount.String(), x.Price.String(), x.At.UTC()})
+			buys = append(buys, buy{x.ID, x.Amount.String(), x.Price.String(), x.At.UTC(), v.Bought[x.ID]})
 		}
 		for _, o := range recent {
 			rows = append(rows, bridgeOpRow(o))
@@ -284,10 +219,14 @@ func (a *app) bridgeStatus(ctx context.Context, account string) error {
 		fmt.Fprintf(o, "  %-6d %s CS at %s%s\n", x.ID, x.CS, x.Price, map[bool]string{true: "  (yours)"}[own])
 	}
 	for _, x := range v.Buys {
-		fmt.Fprintf(o, "buy %d in progress: %s csUSDC, since %s\n", x.ID, x.Amount, x.At.UTC().Format("2006-01-02 15:04 MST"))
+		how := "waiting for the relayers"
+		if v.Bought[x.ID] {
+			how = "bought, the CS can be collected"
+		}
+		fmt.Fprintf(o, "buy %d: %s csUSDC, %s, since %s\n", x.ID, x.Amount, how, x.At.UTC().Format("2006-01-02 15:04 MST"))
 	}
 	for _, x := range recent {
-		fmt.Fprintf(o, "sent %s: %s\n", x.Created.Format("2006-01-02 15:04 MST"), printable(bridgeOutcome(x)))
+		fmt.Fprintf(o, "sent %s: %s\n", x.Created.Format("2006-01-02 15:04 MST"), x.Describe())
 	}
 	return nil
 }

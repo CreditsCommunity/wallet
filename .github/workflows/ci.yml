@@ -68,10 +68,10 @@ jobs:
           grep -qa CREDITS_WALLET_BRIDGE_TESTNET_FILE "$RUNNER_TEMP/test-build"
           ! grep -qa CREDITS_WALLET_BRIDGE_TESTNET_FILE "$RUNNER_TEMP/plain-build"
 
-      - name: The bridge's commands against the fake bridge
+      - name: The bridge's commands and screens against the fake bridge
         env:
           CREDITS_WALLET_FAKE_NODE: '1'
-        run: go test -tags bridge_testnet -count=1 -run Bridge ./cmd/credits-wallet
+        run: go test -tags bridge_testnet -count=1 -run Bridge ./cmd/credits-wallet ./internal/tui
 
       - name: The session's locked key under the race detector
         run: go test -race -count=1 -run LockedKey ./internal/keys

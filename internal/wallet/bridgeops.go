@@ -255,6 +255,72 @@ func (w *Wallet) SettleBridgeOp(ctx context.Context, b *Bridge, o *BridgeOp) err
 	return o.save()
 }
 
+// Describe says what became of an operation, on one line, safe for a terminal.
+func (o *BridgeOp) Describe() string {
+	switch o.Outcome {
+	case OutcomeDone:
+		switch o.Kind {
+		case KindBridgeSell:
+			return fmt.Sprintf("offer %d is open: %s CS at %s csUSDC", o.ID, o.CS, o.Price)
+		case KindBridgeCancel:
+			return fmt.Sprintf("offer %d is closed: the CS not sold are back in the account", o.ID)
+		case KindBridgeBuy:
+			return fmt.Sprintf("buy %d is registered, %s csUSDC after the fee: the relayers carry it out in some minutes, then the CS can be collected", o.ID, o.Net)
+		case KindBridgeCollect:
+			return fmt.Sprintf("collected %s CS", o.CS)
+		case KindBridgeWithdraw:
+			return fmt.Sprintf("withdrawal %d is registered: %s csUSDC to %s", o.ID, o.Net, bridge.ShowEVM(o.To))
+		}
+	case OutcomeRefused:
+		if o.Kind == KindBridgeSell {
+			return "the bridge shows no such offer: it was refused and its CS came back, or it was bought whole meanwhile (check the balances)"
+		}
+		return "the bridge refused the " + string(o.Kind) + ": nothing was moved but the network fee"
+	case OutcomeNotRecorded:
+		return "the " + string(o.Kind) + " is in no block: it was not carried out"
+	}
+	s := "the outcome of the " + string(o.Kind) + " is not known yet: do not repeat it, the wallet looks for it again"
+	if o.Note != "" {
+		s += " (" + echo.Terminal(strings.Join(strings.Fields(o.Note), " ")) + ")"
+	}
+	return s
+}
+
+// BridgeNow is what the bridge's screen and 'bridge status' show.
+type BridgeNow struct {
+	View      *BridgeView
+	ClaimPage string
+	Ops       []*BridgeOp // the journal, newest first
+	Settled   []*BridgeOp // those that had no known outcome, looked for now
+	Problems  []error     // why one of them could not be looked for
+}
+
+// BridgeNow reads the bridge for an account and looks for the operations without a known outcome.
+func (w *Wallet) BridgeNow(ctx context.Context, account ed25519.PublicKey) (*BridgeNow, error) {
+	b, err := w.Bridge(ctx, account)
+	if err != nil {
+		return nil, err
+	}
+	st, err := w.Node.Status(ctx)
+	if err != nil {
+		return nil, err
+	}
+	n := &BridgeNow{ClaimPage: b.ClaimPage}
+	if n.Ops, err = w.BridgeOps(account, b.Exchange); err != nil {
+		return nil, err
+	}
+	for _, o := range n.Ops {
+		if o.Outcome == OutcomeUnknown {
+			if err := w.SettleBridgeOp(ctx, b, o); err != nil {
+				n.Problems = append(n.Problems, err)
+			}
+			n.Settled = append(n.Settled, o)
+		}
+	}
+	n.View, err = b.View(ctx, st.HeadTime)
+	return n, err
+}
+
 // unsettled refuses a new operation while an earlier one of the same kind has no known outcome.
 func (w *Wallet) unsettled(ctx context.Context, b *Bridge, kind Kind) error {
 	ops, err := w.BridgeOps(b.Account, b.Exchange)

@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/CreditsCommunity/wallet/internal/bridge"
 	"github.com/CreditsCommunity/wallet/internal/node"
 
 	"github.com/CreditsCommunity/wallet/internal/keys"
@@ -38,6 +39,8 @@ type sendScreen struct {
 	confirm *form // (Confirm,) Password
 	plan    *wallet.SendPlan
 	result  wallet.SendResult
+	op      *wallet.BridgeOp // an operation of the bridge, once sent
+	hint    string           // what the fields' screen says under them
 	err     error
 
 	// the review scrolls when it is taller than the screen (a call's arguments are never cut):
@@ -64,6 +67,9 @@ func newPlannedScreen(m *model, kind wallet.Kind, f *keys.File, parent screen, p
 func (s *sendScreen) leave(m *model) tea.Cmd {
 	if s.parent != nil {
 		m.screen = s.parent
+		if b, ok := s.parent.(*bridgeScreen); ok {
+			return tea.Batch(m.refreshCurrent(), b.load(m))
+		}
 		return m.refreshCurrent()
 	}
 	return m.back(m.refreshCurrent())
@@ -75,6 +81,7 @@ type preparedMsg struct {
 }
 type sentMsg struct {
 	res wallet.SendResult
+	op  *wallet.BridgeOp // of the bridge's operations
 	err error
 }
 
@@ -126,6 +133,16 @@ func (s *sendScreen) title() string {
 		return "Call a contract"
 	case wallet.KindPay:
 		return "Pay a contract"
+	case wallet.KindBridgeSell:
+		return "Bridge: offer CS"
+	case wallet.KindBridgeCancel:
+		return "Bridge: cancel an offer"
+	case wallet.KindBridgeBuy:
+		return "Bridge: buy CS"
+	case wallet.KindBridgeCollect:
+		return "Bridge: collect CS"
+	case wallet.KindBridgeWithdraw:
+		return "Bridge: to Polygon"
 	}
 	return "Send CS"
 }
@@ -147,7 +164,7 @@ func (s *sendScreen) prepare(m *model) tea.Cmd {
 		data = s.fields.inputs[2].Value() // as typed: spaces count
 	}
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
+		ctx, cancel := context.WithTimeout(context.Background(), 2*callTimeout) // the bridge's checks are many reads
 		defer cancel()
 		var plan *wallet.SendPlan
 		var err error
@@ -166,6 +183,8 @@ func (s *sendScreen) prepare(m *model) tea.Cmd {
 			plan, err = m.w.PrepareUndelegate(ctx, account, v(0), v(1))
 		case wallet.KindToken:
 			plan, err = m.w.PrepareTokenSend(ctx, account, v(0), v(1), v(2))
+		case wallet.KindBridgeSell, wallet.KindBridgeBuy, wallet.KindBridgeWithdraw:
+			plan, err = prepareBridge(ctx, m.w, kind, account, v(0), v(1))
 		}
 		return preparedMsg{plan, err}
 	}
@@ -192,7 +211,7 @@ func (s *sendScreen) update(m *model, msg tea.Msg) tea.Cmd {
 		}
 		return nil
 	case sentMsg:
-		s.result, s.err = msg.res, msg.err
+		s.result, s.op, s.err = msg.res, msg.op, msg.err
 		s.step = sendDone
 		if s.onDone != nil {
 			s.onDone(msg.res, msg.err)
@@ -268,8 +287,12 @@ func (s *sendScreen) update(m *model, msg tea.Msg) tea.Cmd {
 		s.step, s.err = sendSending, nil
 		plan := s.plan
 		return func() tea.Msg {
+			if plan.Bridge != nil {
+				op, res, err := m.w.SendBridgeUnlocked(context.Background(), plan, u, 120*time.Second)
+				return sentMsg{res, op, err}
+			}
 			res, err := m.w.SendUnlocked(context.Background(), plan, u, 120*time.Second)
-			return sentMsg{res, err}
+			return sentMsg{res: res, err: err}
 		}
 	case sendDone:
 		if _, ok := msg.(tea.KeyMsg); ok {
@@ -366,12 +389,18 @@ func planLines(p *wallet.SendPlan) [][2]string {
 		rows = append(rows, [2]string{"Contract", highlightAddress(keys.Address(p.To))}, [2]string{"", stDim.Render(printable(p.Contract.Name) + ": its payable() runs")},
 			[2]string{"Amount", p.Amount.Grouped() + " CS"}, [2]string{"Data", data})
 	}
+	if p.Bridge != nil {
+		rows = bridgeLines(p)
+	}
 	fee := p.Fee.Fixed(6) + " CS expected"
 	switch p.Kind {
 	case wallet.KindToken, wallet.KindCall, wallet.KindPay:
 		fee = "about " + p.Fee.Fixed(6) + " CS + execution"
 	case wallet.KindDeploy:
 		fee = "about " + p.Fee.Fixed(6) + " CS + the constructor's execution"
+	}
+	if p.Bridge != nil {
+		fee = "about " + p.Fee.Fixed(6) + " CS, paid even if the bridge refuses"
 	}
 	rows = append(rows, [2]string{"Fee", fee},
 		[2]string{"Max fee", stWarn.Render(p.MaxFee.Amount().String() + " CS signed: the most the network may charge")})
@@ -406,7 +435,15 @@ func (s *sendScreen) view(m *model) string {
 		if s.kind == wallet.KindToken {
 			addrField = 1
 		}
-		if to := s.fields.value(addrField); to != "" && !s.fields.isPasted(addrField) {
+		if s.kind == wallet.KindBridgeWithdraw {
+			if to := s.fields.value(1); to != "" {
+				if _, err := bridge.EVMAddress(to); err == nil {
+					b.WriteString(stOK.Render("           ✓ address") + "\n")
+				} else {
+					b.WriteString(stWarn.Render("           not a Polygon address yet") + "\n")
+				}
+			}
+		} else if to := s.fields.value(addrField); s.fields.addr[addrField] && to != "" && !s.fields.isPasted(addrField) {
 			if _, err := keys.ParseAddress(to); err == nil {
 				b.WriteString(stOK.Render("           ✓ address") + "\n")
 			} else {
@@ -415,6 +452,9 @@ func (s *sendScreen) view(m *model) string {
 		}
 		if s.kind == wallet.KindUndelegate {
 			b.WriteString(stDim.Render("Only a delegation without a time limit can be withdrawn; one with a limit ends by itself.") + "\n")
+		}
+		if s.hint != "" {
+			b.WriteString(stDim.Render(s.hint) + "\n")
 		}
 		if s.step == sendPreparing {
 			b.WriteString("\n" + stDim.Render("checking: node synced, fee, balances, inner id…") + "\n")
@@ -454,13 +494,19 @@ func (s *sendScreen) view(m *model) string {
 			}
 		}
 		if s.step == sendSending {
-			b.WriteString("\n" + stDim.Render("signed and sent; waiting until it is in a block…") + "\n")
+			wait := "signed and sent; waiting until it is in a block…"
+			if p.Bridge != nil {
+				wait = "checked again, signed and sent; looking for the outcome in the contracts…"
+			}
+			b.WriteString("\n" + stDim.Render(wait) + "\n")
 		} else {
 			b.WriteString(s.confirm.view())
 			b.WriteString("\n" + keyHelp("Enter", "sign and send", "Esc", "back") + "\n")
 		}
 	case sendDone:
-		if s.err == nil {
+		if s.op != nil {
+			b.WriteString(s.bridgeDone())
+		} else if s.err == nil {
 			where := "in a block"
 			if s.result.Block > 0 {
 				where = "in block " + groupInt(s.result.Block)

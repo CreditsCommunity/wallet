@@ -753,6 +753,12 @@ that it is not available.
   not show it); not recorded (30 minutes after sending it is in no block); until then unknown. While an
   operation is unknown, no other of the same kind is sent, and none is ever repeated by itself.
 - **Exit code**: 0 only when the outcome is done. `bridge status` looks again for the unknown ones.
+- **Screen** (`x` on the main screen): the day's prices, the lowest offers a buy can reach, the
+  account's own, the buys in progress, the last operations (`h`: all of the journal). It reads the
+  contracts when it opens, after an action and every 30 seconds, never while an action is open. Only
+  the actions the bridge takes at that moment are offered (`s` sell, `b` buy, `x` cancel, `c` collect,
+  `w` to Polygon). Each has the review and the confirmation of every other transaction, warnings
+  first, and ends with the outcome above.
 
 ## 6. Terminal interface
 

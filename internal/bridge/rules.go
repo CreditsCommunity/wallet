@@ -76,14 +76,72 @@ func (s Status) started() error {
 	return nil
 }
 
+// Describe is the state in a word, for scripts, and what it means.
+func (s Status) Describe() (word, text string) {
+	switch {
+	case s.started() != nil:
+		return "not_started", "not started yet"
+	case s.State.Blocked:
+		return "blocked", "BLOCKED: no offers or buys; cancel, collect and withdraw work"
+	case !s.PauseKnown:
+		return "unknown", "the wallet could not read whether it is paused: buys and withdrawals are refused"
+	case s.Pause == FullPause:
+		return "paused", "PAUSED: no buys or withdrawals"
+	case s.Pause == SinglePause:
+		return "partly_paused", "PARTLY PAUSED: no buys, only small withdrawals"
+	}
+	return "open", "open"
+}
+
+// SellOpen tells whether offers are taken now (nil), whatever their amount.
+func (s Status) SellOpen() error {
+	if err := s.started(); err != nil {
+		return err
+	}
+	if s.State.Blocked {
+		return ErrBlocked
+	}
+	return nil
+}
+
+// BuyOpen is SellOpen for buys.
+func (s Status) BuyOpen() error {
+	switch err := s.SellOpen(); {
+	case err != nil:
+		return err
+	case !s.PauseKnown:
+		return ErrPauseUnknown
+	case s.Pause != NotPaused:
+		return fmt.Errorf("%w: nothing can be bought now", ErrPaused)
+	}
+	return nil
+}
+
+// WithdrawOpen is SellOpen for withdrawals; a single pause still lets small ones through.
+func (s Status) WithdrawOpen() error {
+	switch {
+	case !s.State.Normal:
+		return ErrNotStarted
+	case !s.PauseKnown:
+		return ErrPauseUnknown
+	case s.Pause == FullPause:
+		return fmt.Errorf("%w: nothing can be moved to Polygon now", ErrPaused)
+	}
+	return nil
+}
+
+// Value is what cs costs at a price, in csUSDC (rounded down; 0 when it does not fit).
+func Value(cs, price Units) Units {
+	v, _ := mulDiv(cs, price, One, false)
+	return v
+}
+
 // CheckSell refuses an offer Exchange would refuse, or that nobody could buy. mine is the number of
 // the wallet's open offers.
 func (s Status) CheckSell(cs, price Units, mine int) error {
-	switch err := s.started(); {
+	switch err := s.SellOpen(); {
 	case err != nil:
 		return err
-	case s.State.Blocked:
-		return ErrBlocked
 	case cs < MinAsk:
 		return fmt.Errorf("an offer has at least %s CS", MinAsk)
 	case cs > MaxCS:
@@ -109,15 +167,9 @@ type BuyInput struct {
 
 // CheckBuy refuses a buy the contracts would refuse, or that would buy less for want of room today.
 func (s Status) CheckBuy(b BuyInput) error {
-	switch err := s.started(); {
+	switch err := s.BuyOpen(); {
 	case err != nil:
 		return err
-	case s.State.Blocked:
-		return ErrBlocked
-	case !s.PauseKnown:
-		return ErrPauseUnknown
-	case s.Pause != NotPaused:
-		return fmt.Errorf("%w: nothing can be bought now", ErrPaused)
 	case b.Amount < MinBuy:
 		return fmt.Errorf("a buy spends at least %s csUSDC", MinBuy)
 	case b.Amount > b.DailyCap:
@@ -157,13 +209,9 @@ func CheckCollect(claimable Units) error {
 func (s Status) CheckWithdraw(amount, balance, dailyCap Units, p Params) error {
 	fee := p.WithdrawalFee(amount, s.State.Blocked)
 	net := amount - fee
-	switch {
-	case !s.State.Normal:
-		return ErrNotStarted
-	case !s.PauseKnown:
-		return ErrPauseUnknown
-	case s.Pause == FullPause:
-		return fmt.Errorf("%w: nothing can be moved to Polygon now", ErrPaused)
+	switch err := s.WithdrawOpen(); {
+	case err != nil:
+		return err
 	case s.Pause == SinglePause && net >= p.DelayThreshold:
 		return fmt.Errorf("%w: only withdrawals below %s csUSDC after the fee are accepted now", ErrPaused, p.DelayThreshold)
 	case amount < p.MinWithdrawal || net <= 0:
