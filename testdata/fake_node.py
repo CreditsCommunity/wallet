@@ -65,9 +65,12 @@ from thriftpy2.thrift import TApplicationException
 from thriftpy2.transport import TBufferedTransportFactory
 from thriftpy2.utils import serialize
 
+from fake_bridge import FakeBridge  # wallet
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_IDL = os.path.join(HERE, "..", "third-party", "thrift-interface-definitions")  # wallet: path
 LAST_INNER_ID = 6
+IN_PROGRESS = 4  # wallet: the status code
 BYTE_CODE = b"\xca\xfe\xba\xbe fake byte code of FakeContract"
 # name, argument types, return type
 METHODS = [("add", ["int"], "int"), ("setNote", ["java.lang.String"], "void"),
@@ -110,6 +113,7 @@ def main():
     parser.add_argument("--token-code", default="FTK", help="the code FakeToken gives itself")
     parser.add_argument("--diag-port", type=int, default=0, help="wallet: serve the diagnostic API on this port")
     parser.add_argument("--network-uuid", default="", help="wallet: the networkUuid GetNodeInfo reports (or 'mainnet')")
+    parser.add_argument("--bridge", default="", help="wallet: serve the USDC bridge's contracts (fake_bridge.py)")
     args = parser.parse_args()
     idl = os.path.abspath(args.idl)
     api = thriftpy2.load(os.path.join(idl, "api.thrift"), module_name="api_thrift", include_dirs=[idl])
@@ -121,6 +125,22 @@ def main():
     def refuse(why):
         print(f"REFUSED: {why}", flush=True)
         return api.TransactionFlowResult(status=general.APIResponse(code=1, message=why))
+
+    bridge = FakeBridge(args.bridge, general) if args.bridge else None  # wallet
+
+    def bridge_flow(t, method, params, cs=0, data=""):
+        # wallet: a transaction to the bridge is recorded whatever the contract does with it
+        result, why = bridge.run(t.source, t.target, method, params, cs, data)
+        head[0] += 1
+        t.poolNumber = head[0]
+        last_inner[0] = t.id
+        accepted.append(api.SealedTransaction(id=api.TransactionId(poolSeq=head[0], index=0), trxn=t))
+        shown = ", ".join(f"{k}={v!r}" for p in params for k, v in vars(p).items() if v is not None)
+        print(f"BRIDGE {method or 'payable'}({shown or data}) inner id {t.id}, max fee {t.fee.commission}: {why or 'done'}",
+              flush=True)
+        if bridge.scenario().get("lost_answer"):
+            return api.TransactionFlowResult(status=general.APIResponse(code=IN_PROGRESS, message="in progress"), roundNum=1)
+        return flow_ok(17_480_000_000_000_000, result)
 
     deployed = {}  # wallet: address -> (deployer, time in ms, class name)
     payments = {}  # wallet: payer (base58) -> Decimal paid to FakeContract
@@ -189,6 +209,8 @@ def main():
         sci = t.smartContract
         if t.type == api.TransactionType.TT_ContractCall and sci.forgetNewState:
             # a getter: nothing is signed or sent
+            if bridge and bridge.owns(t.target):  # wallet
+                return flow_ok(0, bridge.get(t.target, sci.method, sci.params or []))
             if t.target == TOKEN:
                 return token_method(t, sci, getter=True)
             if t.target not in deployed:
@@ -227,6 +249,8 @@ def main():
                   flush=True)
             return api.TransactionFlowResult(status=ok(), roundNum=1, id=api.TransactionId(poolSeq=1, index=0),
                                              fee=general.Amount(integral=0, fraction=8_740_000_000_000_000))
+        if bridge and bridge.owns(t.target):  # wallet
+            return bridge_flow(t, sci.method, sci.params or [])
         last_inner[0] = t.id  # wallet: in a block
         if t.target == TOKEN:
             return token_method(t, sci, getter=False)
@@ -338,6 +362,11 @@ def main():
                                             byteCodeObjects=[general.ByteCodeObject(name="FakeToken", byteCode=TOKEN_CODE)])
                 return api.SmartContractGetResult(status=ok(), smartContract=api.SmartContract(address=address,
                                                                                                smartContractDeploy=d))
+            if bridge and bridge.owns(address):  # wallet
+                d = api.SmartContractDeploy(sourceCode="class Bridge {}", hashState="", tokenStandard=0, lang=0,
+                                            byteCodeObjects=[general.ByteCodeObject(name="Bridge", byteCode=b"bridge")])
+                return api.SmartContractGetResult(status=ok(), smartContract=api.SmartContract(address=address,
+                                                                                               smartContractDeploy=d))
             if address not in deployed:
                 return api.SmartContractGetResult(status=general.APIResponse(code=1, message="not found"))
             return api.SmartContractGetResult(status=ok(), smartContract=deployed_contract(address))
@@ -413,6 +442,9 @@ def main():
                     t.type = api.TransactionType.TT_Delegation
                 else:
                     return refuse(f"delegated value {delegated}")
+            if bridge and bridge.owns(t.target):  # wallet: an offer of CS
+                value = Decimal(t.amount.integral) + Decimal(t.amount.fraction) / 10**18
+                return bridge_flow(t, "", [], int(value * 10**6), uf.decode("utf-8", "replace"))
             result = None
             if t.target in deployed and delegated is None:  # wallet: a payment runs payable()
                 value = Decimal(t.amount.integral) + Decimal(t.amount.fraction) / 10**18

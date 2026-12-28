@@ -17,7 +17,7 @@ import (
 	"github.com/CreditsCommunity/wallet/thrift/general"
 )
 
-// The USDC bridge (spec 5.8): offers of CS for csUSDC, buys, and withdrawals to Polygon, as calls
+// The USDC bridge (spec 5.7): offers of CS for csUSDC, buys, and withdrawals to Polygon, as calls
 // of the bridge's Token and Exchange. Everything shown is read with free getters; every action is
 // checked first (a refused call costs its fee), signed once, written to a local journal before it
 // is sent, and confirmed from the contracts' state (bridgeops.go).

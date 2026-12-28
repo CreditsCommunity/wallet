@@ -31,7 +31,7 @@ Related repositories of [CreditsCommunity](https://github.com/CreditsCommunity):
 | `internal/tui/` | terminal interface screens |
 | `internal/amount/`, `internal/config/`, `internal/history/`, `internal/templates/` | amounts and fee encoding, TOML config and data folder, history sources, embedded example contracts |
 | `thrift/` | `generate.go`; the generated packages (`api`, `apidiag`, `general`) are not committed |
-| `testdata/` | fake node (Python), signing vectors, public test keys |
+| `testdata/` | fake node and fake bridge (Python), signing vectors, public test keys |
 | `ci/privnet/e2e.sh`, `ci/release/build.sh` | end-to-end test on a private network, reproducible release build |
 | `docs/spec.md`, `docs/guide.md`, `docs/guide.it.md` | specification, user guide (English, Italian) |
 
@@ -46,6 +46,7 @@ go generate ./thrift
 go build -o credits-wallet ./cmd/credits-wallet
 go vet ./... && gofmt -l cmd internal          # gofmt must print nothing
 go test -count=1 ./...
+go test -tags bridge_testnet -count=1 -run Bridge ./cmd/credits-wallet   # the bridge's commands
 go test -race -count=1 -run LockedKey ./internal/keys
 ```
 

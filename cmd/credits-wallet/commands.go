@@ -733,35 +733,9 @@ func (a *app) cmdSend(ctx context.Context, args []string) error {
 // confirmAndSend shows the plan, asks for the confirmation (on MAINNET: type 'send'), reads the
 // password and sends.
 func (a *app) confirmAndSend(ctx context.Context, plan *wallet.SendPlan, yes bool, wait int) error {
-	if !yes || !a.json {
-		printPlan(plan)
-	}
-	if !yes {
-		if !stdinIsTerminal() {
-			return errors.New("no terminal to confirm on: add --yes to send from a script")
-		}
-		if plan.Network.IsMainnet() {
-			ans, err := ask(fmt.Sprintf("This sends a real %s on MAINNET. Type 'send' to sign and send: ", plan.Kind))
-			if err != nil || ans != "send" {
-				return errors.New("cancelled: nothing was sent")
-			}
-		} else {
-			ans, err := ask(fmt.Sprintf("Send on %s? [y/N] ", plan.Network.Label()))
-			if err != nil || (ans != "y" && ans != "Y" && ans != "yes") {
-				return errors.New("cancelled: nothing was sent")
-			}
-		}
-	}
-	var pw []byte
-	if plan.NeedsPassword() { // a plain node's key is in clear in the node's folder: no password
-		f, err := a.w.LoadAccount(plan.Account)
-		if err != nil {
-			return err
-		}
-		prompt := passwordPrompt(f)
-		if pw, err = a.readPassword(prompt, false); err != nil {
-			return err
-		}
+	pw, err := a.confirm(plan, yes)
+	if err != nil {
+		return err
 	}
 	res, err := a.w.Send(ctx, plan, pw, time.Duration(wait)*time.Second)
 	keys.Zero(pw)
@@ -844,6 +818,41 @@ func (a *app) confirmAndSend(ctx context.Context, plan *wallet.SendPlan, yes boo
 	return nil
 }
 
+// confirm shows a plan, asks to send it (unless yes) and reads the password that signs it.
+func (a *app) confirm(plan *wallet.SendPlan, yes bool) ([]byte, error) {
+	if !yes || !a.json {
+		printPlan(plan)
+	}
+	if !yes {
+		if !stdinIsTerminal() {
+			return nil, errors.New("no terminal to confirm on: add --yes to send from a script")
+		}
+		if plan.Network.IsMainnet() {
+			ans, err := ask(fmt.Sprintf("This sends a real %s on MAINNET. Type 'send' to sign and send: ", plan.Kind))
+			if err != nil || ans != "send" {
+				return nil, errors.New("cancelled: nothing was sent")
+			}
+		} else {
+			ans, err := ask(fmt.Sprintf("Send on %s? [y/N] ", plan.Network.Label()))
+			if err != nil || (ans != "y" && ans != "Y" && ans != "yes") {
+				return nil, errors.New("cancelled: nothing was sent")
+			}
+		}
+	}
+	var pw []byte
+	if plan.NeedsPassword() { // a plain node's key is in clear in the node's folder: no password
+		f, err := a.w.LoadAccount(plan.Account)
+		if err != nil {
+			return nil, err
+		}
+		prompt := passwordPrompt(f)
+		if pw, err = a.readPassword(prompt, false); err != nil {
+			return nil, err
+		}
+	}
+	return pw, nil
+}
+
 func untilText(t time.Time) string {
 	if t.IsZero() {
 		return " without a time limit"
@@ -862,7 +871,9 @@ func printPlan(p *wallet.SendPlan) {
 	e := os.Stderr
 	titles := map[wallet.Kind]string{wallet.KindTransfer: "Send CS", wallet.KindDelegate: "Delegate CS",
 		wallet.KindUndelegate: "Withdraw a delegation", wallet.KindToken: "Send tokens", wallet.KindDeploy: "Deploy a contract",
-		wallet.KindCall: "Call a contract", wallet.KindPay: "Pay a contract"}
+		wallet.KindCall: "Call a contract", wallet.KindPay: "Pay a contract",
+		wallet.KindBridgeSell: "Offer CS on the bridge", wallet.KindBridgeCancel: "Cancel an offer", wallet.KindBridgeBuy: "Buy CS on the bridge",
+		wallet.KindBridgeCollect: "Collect bought CS", wallet.KindBridgeWithdraw: "Move csUSDC to Polygon"}
 	fmt.Fprintf(e, "%-49s%s\n", titles[p.Kind], p.Network.Label())
 	fmt.Fprintf(e, "  From     %s  %s   balance %s CS\n", p.Account, keys.Address(p.From), p.Balance.Grouped())
 	switch {
@@ -917,10 +928,14 @@ func printPlan(p *wallet.SendPlan) {
 			fmt.Fprintf(e, "  Data     %q (public; payable() gets it as userData)\n", p.Data)
 		}
 	}
+	if p.Bridge != nil {
+		printBridgePlan(e, p)
+	}
 	switch p.Kind {
 	case wallet.KindDeploy:
 		fmt.Fprintf(e, "  Fee      about %s CS plus the constructor's execution (the node's fee table)\n", p.Fee.Fixed(6))
-	case wallet.KindToken, wallet.KindCall, wallet.KindPay:
+	case wallet.KindToken, wallet.KindCall, wallet.KindPay, wallet.KindBridgeSell, wallet.KindBridgeCancel, wallet.KindBridgeBuy,
+		wallet.KindBridgeCollect, wallet.KindBridgeWithdraw:
 		fmt.Fprintf(e, "  Fee      about %s CS plus the execution (the node's current fees)\n", p.Fee.Fixed(6))
 	default:
 		fmt.Fprintf(e, "  Fee      %s CS expected (the node's current fee)\n", p.Fee.Fixed(6))
