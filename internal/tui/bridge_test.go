@@ -336,3 +336,33 @@ func TestBridgeReviewsAndOutcomes(t *testing.T) {
 		}
 	}
 }
+
+// A review read to its end does not count for the next one: that one is read again before signing.
+func TestNewReviewIsReadAgain(t *testing.T) {
+	m, s, _ := bridgeModel(t)
+	m.Update(bridgeMsg{s, s.seq, reading(s, 1, 1, 0), nil})
+	m.Update(pressKey("b"))
+	r := m.screen.(*sendScreen)
+	pub, _ := s.account.PublicKey()
+	plan := func(warnings ...string) preparedMsg {
+		return preparedMsg{plan: &wallet.SendPlan{Kind: wallet.KindBridgeBuy, Account: "main", From: pub, To: pub, Network: config.Mainnet, MaxFee: wallet.BridgeMaxFee,
+			Prepared: time.Now(), Bridge: &wallet.BridgePlan{Spend: 10 * bridge.One, Estimate: &bridge.Estimate{}, Warnings: warnings}}}
+	}
+	r.step = sendPreparing
+	m.Update(plan("short"))
+	for range 5 {
+		m.View()
+		m.Update(pressKey("pgdown"))
+	}
+	if m.View(); !r.seenEnd {
+		t.Fatal("the first review was not read to its end")
+	}
+	m.Update(pressKey("esc"))
+	r.step = sendPreparing
+	m.Update(plan(strings.Repeat("a long warning ", 60)))
+	m.View()
+	r.confirm.inputs[0].SetValue("send")
+	if m.Update(pressKey("enter")); r.step != sendReview || r.err == nil || r.scroll != 0 {
+		t.Fatalf("signed a new review that was not read: step %d, %v", r.step, r.err)
+	}
+}

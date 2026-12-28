@@ -202,6 +202,7 @@ func (s *sendScreen) update(m *model, msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		s.step = sendReview
+		s.scroll, s.seenEnd = 0, false // another review: read from its start to its end
 		// the account is unlocked for the session: no password (the user's choice); on mainnet
 		// the review still asks to type send
 		s.confirm = newForm("Confirm")
