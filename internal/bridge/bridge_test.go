@@ -62,6 +62,7 @@ var parsers = map[string]func(string) error{
 	"exchange/getAsk":           parser(ParseAsk),
 	"exchange/getAsks":          parser(ParseAsks),
 	"exchange/getAsksFrom":      parser(ParseAsks),
+	"exchange/getBand":          parser(ParseBand),
 	"exchange/getMarket":        parser(ParseMarket),
 	"exchange/getBounds":        parser(ParseClaims),
 	"exchange/getClaims":        parser(ParseClaimList),
