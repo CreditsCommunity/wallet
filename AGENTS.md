@@ -27,6 +27,7 @@ Related repositories of [CreditsCommunity](https://github.com/CreditsCommunity):
 | `internal/tx/` | building and signing transfers, delegations, contract deploys and calls |
 | `internal/node/` | API client (calls, retries, sync state, diag port, contracts, tokens) |
 | `internal/wallet/` | what the commands and the interface share: accounts, transfer steps, contracts |
+| `internal/bridge/` | the USDC bridge's contracts: their answers, their rules, the estimate of a buy (no node access) |
 | `internal/tui/` | terminal interface screens |
 | `internal/amount/`, `internal/config/`, `internal/history/`, `internal/templates/` | amounts and fee encoding, TOML config and data folder, history sources, embedded example contracts |
 | `thrift/` | `generate.go`; the generated packages (`api`, `apidiag`, `general`) are not committed |
