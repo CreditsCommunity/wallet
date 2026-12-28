@@ -37,7 +37,7 @@ Related repositories of [CreditsCommunity](https://github.com/CreditsCommunity):
 
 ## Build and test
 
-Go 1.26 or later (`go.mod` names the toolchain go1.27.3, which `go` fetches itself) and the Thrift
+Go 1.26 or later (`go.mod` names the toolchain go1.27.5, which `go` fetches itself) and the Thrift
 compiler **0.19.0** as `thrift` on the `PATH` (it must match `github.com/apache/thrift v0.19.0`).
 
 ```sh
