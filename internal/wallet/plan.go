@@ -163,6 +163,9 @@ type SendPlan struct {
 	Token     *TokenPlan
 	// Contract is the contract side of a deploy, a call or a payment.
 	Contract *ContractPlan
+	// Bridge is the bridge's side of an offer, a buy, a collection or a withdrawal (sent only with
+	// SendBridge, which keeps the journal).
+	Bridge *BridgePlan
 
 	Fee     amount.Amount // the fee the node charges now (estimate for a token transfer)
 	MaxFee  amount.Commission
@@ -550,7 +553,7 @@ func signWith(p *SendPlan, key ed25519.PrivateKey) (*api.Transaction, error) {
 		}
 		t, _, err := d.Sign(key)
 		return t, err
-	case KindCall:
+	case KindCall, KindBridgeCancel, KindBridgeBuy, KindBridgeCollect, KindBridgeWithdraw:
 		if p.Contract == nil || p.Contract.Method == nil {
 			return nil, errors.New("no call in the plan")
 		}
@@ -570,9 +573,15 @@ func signWith(p *SendPlan, key ed25519.PrivateKey) (*api.Transaction, error) {
 	return t, err
 }
 
+// errBridgePlan: an operation of the bridge is sent only with its journal.
+var errBridgePlan = errors.New("an operation of the bridge is sent with SendBridge")
+
 // Send decrypts the key with the password, signs the planned transaction, sends it and follows it
 // until it is in a block (at most follow).
 func (w *Wallet) Send(ctx context.Context, plan *SendPlan, password []byte, follow time.Duration) (SendResult, error) {
+	if plan.Bridge != nil {
+		return SendResult{InnerID: plan.InnerID}, errBridgePlan
+	}
 	t, err := w.sign(plan, password)
 	if err != nil {
 		return SendResult{InnerID: plan.InnerID}, err
@@ -582,6 +591,9 @@ func (w *Wallet) Send(ctx context.Context, plan *SendPlan, password []byte, foll
 
 // SendUnlocked is Send with the key of an unlocked session (the terminal interface): no password.
 func (w *Wallet) SendUnlocked(ctx context.Context, plan *SendPlan, u *Unlocked, follow time.Duration) (SendResult, error) {
+	if plan.Bridge != nil {
+		return SendResult{InnerID: plan.InnerID}, errBridgePlan
+	}
 	t, err := u.sign(w, plan)
 	if err != nil {
 		return SendResult{InnerID: plan.InnerID}, err
