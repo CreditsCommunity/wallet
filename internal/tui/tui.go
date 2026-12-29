@@ -691,51 +691,108 @@ func (statusScreen) view(m *model) string {
 	return b.String()
 }
 
-type helpScreen struct{}
+// helpScreen scrolls: its text is longer than a small terminal.
+type helpScreen struct{ top int } // the first line shown
 
-func (helpScreen) title() string { return "Help" }
-func (helpScreen) update(m *model, msg tea.Msg) tea.Cmd {
-	if _, ok := msg.(tea.KeyMsg); ok {
+// helpText is the keys and what they do; a row without a key is a sentence, one without text a title.
+var helpText = [][2]string{
+	{"Main screen", ""},
+	{"l", "lock the wallet: its password is asked again"},
+	{"a", "another account"},
+	{"P", "change the wallet password (every account re-encrypted)"},
+	{"M", "move the accounts with an old password under the wallet password"},
+	{"s", "send CS from the selected account (optional user data: public text)"},
+	{"d", "delegations: made and received; n delegate, w withdraw"},
+	{"t", "tokens: every token held with its contract address; s send, a add a token, x remove it from your list, y copy the address (or Shift+drag)"},
+	{"c", "contracts: o open a .java, n new from a template, a open an address; a source compiles on the node (e edits it in $EDITOR, d deploys); a contract's methods: Enter reads a @Getter free or signs a call"},
+	{"x", "the USDC bridge: sell or buy CS for csUSDC, move it to Polygon"},
+	{"h", "history of the selected account (e: export CSV)"},
+	{"y", "copy the selected account's address (or select it with Shift+drag)"},
+	{"n / i", "new account / import a key, a 24-word phrase or a keys JSON"},
+	{"b", "backup: export every account to one .dat file (backup password), or import one; the node's key and config.toml are never in it"},
+	{"g", "a node's wallet whose node has no key yet: make the node's key (24 words; the account \"node\", in clear in the node's folder)"},
+	{"S", "node status"},
+	{"r", "refresh"},
+	{"q", "quit"},
+	{"", "The wallet locks by itself after lock_after_minutes without a key (default 10)."},
+	{"Forms", ""},
+	{"Tab, ↑/↓", "next or previous field"},
+	{"Enter", "next / confirm"},
+	{"Esc", "cancel"},
+	{"paste", "the terminal's paste (Ctrl+Shift+V, right click): an address is checked"},
+	{"Safety", ""},
+	{"", "The network is shown at the top. MAINNET is assumed unless the configuration declares network = \"testnet\" or \"private\" for this node; on mainnet a transfer asks you to type 'send'. Unlocked, signing asks no password: lock (l) before leaving the terminal. The wallet refuses to send while the node is not synced."},
+	{"", "Scriptable commands: credits-wallet help"},
+}
+
+// helpLines wraps the help between words, the texts in their own column.
+func helpLines(width int) []string {
+	var out []string
+	for _, r := range helpText {
+		key, text := r[0], r[1]
+		if text == "" {
+			if len(out) > 0 {
+				out = append(out, "")
+			}
+			out = append(out, stTitle.Render(key))
+			continue
+		}
+		col := 2
+		if key != "" {
+			col = 13
+		}
+		for i, l := range strings.Split(ansi.Wrap(text, max(width-col, 10), ""), "\n") {
+			if i > 0 {
+				key = ""
+			}
+			head := strings.Repeat(" ", col)
+			if key != "" {
+				head = lipgloss.NewStyle().Width(col).Render("  " + key)
+			}
+			out = append(out, head+l)
+		}
+	}
+	return out
+}
+
+func (*helpScreen) title() string { return "Help" }
+
+func (s *helpScreen) update(m *model, msg tea.Msg) tea.Cmd {
+	k, ok := msg.(tea.KeyMsg)
+	if !ok {
+		return nil
+	}
+	page := max(m.height-4, 1)
+	switch k.String() {
+	case "up", "k":
+		s.top--
+	case "down", "j":
+		s.top++
+	case "pgup":
+		s.top -= page
+	case "pgdown", " ":
+		s.top += page
+	case "home":
+		s.top = 0
+	case "end":
+		s.top = len(helpLines(m.width))
+	default:
 		return m.back()
 	}
+	s.top = max(0, min(s.top, len(helpLines(m.width))-s.rows(m)))
 	return nil
 }
-func (helpScreen) view(m *model) string {
-	return strings.Join([]string{
-		stTitle.Render("Main screen"),
-		"  l            lock the wallet: its password is asked again    a  another account",
-		"  P            change the wallet password (every account re-encrypted)",
-		"  M            move the accounts with an old password under the wallet password",
-		"  s            send CS from the selected account (optional user data: public text)",
-		"  d            delegations: made and received; n delegate, w withdraw",
-		"  t            tokens: every token held with its contract address; s send, a add a token,",
-		"               x remove it from your list, y copy the address (or Shift+drag)",
-		"  c            contracts: o open a .java, n new from a template, a open an address;",
-		"               a source compiles on the node (e edits it in $EDITOR, d deploys);",
-		"               a contract's methods: Enter reads a @Getter free or signs a call",
-		"  x            the USDC bridge: sell or buy CS for csUSDC, move it to Polygon",
-		"  h            history of the selected account (e: export CSV)",
-		"  y            copy the selected account's address (or select it with Shift+drag)",
-		"  n / i        new account / import a key, a 24-word phrase or a keys JSON",
-		"  b            backup: export every account to one .dat file (backup password), or",
-		"               import one; the node's key and config.toml are never in it",
-		"  g            a node's wallet whose node has no key yet: make the node's key",
-		"               (24 words; the account \"node\", in clear in the node's folder)",
-		"  S            node status        r  refresh        q  quit",
-		"  The wallet locks by itself after lock_after_minutes without a key (default 10).",
-		"",
-		stTitle.Render("Forms"),
-		"  Tab, ↑/↓     next or previous field    Enter  next / confirm    Esc  cancel",
-		"  paste        the terminal's paste (Ctrl+Shift+V, right click): an address is checked",
-		"",
-		stTitle.Render("Safety"),
-		"  The network is shown at the top. MAINNET is assumed unless the configuration declares",
-		"  network = \"testnet\" or \"private\" for this node; on mainnet a transfer asks you to type",
-		"  'send'. Unlocked, signing asks no password: lock (l) before leaving the terminal.",
-		"  The wallet refuses to send while the node is not synced.",
-		"",
-		"  Scriptable commands: credits-wallet help",
-		"",
-		stDim.Render("any key: back"),
-	}, "\n")
+
+// rows is how many lines of the text fit above the keys.
+func (*helpScreen) rows(m *model) int { return max(m.height-3, 1) }
+
+func (s *helpScreen) view(m *model) string {
+	lines, rows := helpLines(m.width), s.rows(m)
+	if len(lines) <= rows {
+		return strings.Join(lines, "\n") + "\n\n" + stDim.Render("any key: back")
+	}
+	first := max(0, min(s.top, len(lines)-rows)) // the window can have changed size
+	last := first + rows
+	return strings.Join(lines[first:last], "\n") + "\n\n" + keyHelp("↑/↓", "scroll") +
+		stDim.Render(fmt.Sprintf("  lines %d-%d of %d  other key: back", first+1, last, len(lines)))
 }

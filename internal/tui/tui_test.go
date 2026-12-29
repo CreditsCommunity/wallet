@@ -203,3 +203,40 @@ func TestTokensScreenRemove(t *testing.T) {
 		t.Errorf("x on a token not in the list:\n%s", m.View())
 	}
 }
+
+// The whole help can be read on a small terminal, and its last line says how to leave.
+func TestHelpIsReadToTheEnd(t *testing.T) {
+	w := wallet.New(config.Default(), config.Profile{Name: "local", Address: "127.0.0.1:1", Network: config.Mainnet}, t.TempDir())
+	for _, size := range [][2]int{{80, 24}, {60, 15}, {200, 60}} {
+		m := newModel(w)
+		m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
+		m.screen = &helpScreen{}
+		all := ""
+		for range 60 {
+			view := m.View()
+			if n := lipgloss.Height(view); n > size[1] {
+				t.Fatalf("%v: %d lines", size, n)
+			}
+			if !strings.Contains(view, "key: back") {
+				t.Fatalf("%v: the way back is not shown:\n%s", size, view)
+			}
+			all += view + "\n"
+			m.Update(tea.KeyMsg{Type: tea.KeyDown})
+		}
+		for _, l := range helpLines(size[0]) {
+			if w := lipgloss.Width(l); w > size[0] {
+				t.Errorf("%v: %d columns: %q", size, w, l)
+			}
+			if !strings.Contains(all, l) {
+				t.Errorf("%v: never shown: %q", size, l)
+			}
+		}
+		bottom := m.View()
+		if m.Update(tea.KeyMsg{Type: tea.KeyPgUp}); size[1] < 60 && m.View() == bottom {
+			t.Errorf("%v: PgUp does not scroll", size)
+		}
+		if m.Update(tea.KeyMsg{Type: tea.KeyEsc}); m.screen != nil {
+			t.Errorf("%v: Esc does not leave the help", size)
+		}
+	}
+}
