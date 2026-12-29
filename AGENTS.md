@@ -47,6 +47,7 @@ go build -o credits-wallet ./cmd/credits-wallet
 go vet ./... && gofmt -l cmd internal          # gofmt must print nothing
 go test -count=1 ./...
 go test -tags bridge_testnet -count=1 -run Bridge ./cmd/credits-wallet ./internal/tui   # the bridge
+# the bridge's real contracts, on the private network of the bridge's repository: see cmd/credits-wallet/bridge_live_test.go
 go test -race -count=1 -run LockedKey ./internal/keys
 ```
 

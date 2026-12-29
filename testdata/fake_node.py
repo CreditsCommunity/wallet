@@ -128,6 +128,10 @@ def main():
 
     bridge = FakeBridge(args.bridge, general) if args.bridge else None  # wallet
 
+    def cs_balance(address):  # wallet
+        cs = bridge.cs_balance(address) if bridge else 100 * 10**6
+        return general.Amount(integral=cs // 10**6, fraction=cs % 10**6 * 10**12)
+
     def bridge_flow(t, method, params, cs=0, data=""):
         # wallet: a transaction to the bridge is recorded whatever the contract does with it
         result, why = bridge.run(t.source, t.target, method, params, cs, data)
@@ -313,7 +317,7 @@ def main():
             return api.ActualFeeGetResult(fee=api.AmountCommission(commission=17279))
 
         def WalletBalanceGet(self, address):
-            return api.WalletBalanceGetResult(status=ok(), balance=general.Amount(integral=100, fraction=0))
+            return api.WalletBalanceGetResult(status=ok(), balance=cs_balance(address))
 
         def TransactionsGet(self, address, offset, limit):
             print(f"HISTORY TransactionsGet {base58.b58encode(address).decode()}", flush=True)  # wallet
@@ -486,7 +490,7 @@ def main():
                                       outgoing=amount_of(sum((d[2] for d in delegations if d[0] == address), Decimal(0))),
                                       donors=into, recipients=out)
             return api.WalletDataGetResult(status=ok(), walletData=api.WalletData(
-                walletId=1, balance=general.Amount(integral=100, fraction=0), lastTransactionId=last_inner[0],
+                walletId=1, balance=cs_balance(address), lastTransactionId=last_inner[0],
                 delegated=delegated))
 
         def TokenBalancesGet(address):

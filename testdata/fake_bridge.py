@@ -9,6 +9,8 @@ between two commands:
   hold              true: no relayer carries out the buys
   offers_gone       true: the book is empty, as when others bought everything
   claims            the used places of Exchange's table of CS to collect
+  ledger            true (from the start): CS balances move with the offers and the collections, each
+                    transaction costs 0.01748 CS, everybody starts with 1,000 CS, and there are no offers
 Amounts are whole millionths."""
 import json
 import time
@@ -41,6 +43,9 @@ class FakeBridge:
         self.csusdc = {}  # by public key; everybody starts with 500
         self.asks = [[0, b"\x07" * 32, 10_000, 400 * ONE], [1, b"\x07" * 32, 11_000, 1_000 * ONE]]
         self.next_ask = 2
+        self.cs = None  # by public key, with a ledger only
+        if self.scenario().get("ledger"):
+            self.cs, self.asks, self.next_ask = {}, [], 0
         self.credits, self.applied, self.burns, self.claimable = [], {}, [], {}
         self.token = base58.b58decode(self.scenario()["token"])
         self.exchange = base58.b58decode(self.scenario()["exchange"])
@@ -54,6 +59,14 @@ class FakeBridge:
 
     def balance(self, key):
         return self.csusdc.setdefault(key, 500 * ONE)
+
+    def cs_balance(self, key):
+        """The CS of an account, 100 without a ledger."""
+        return 100 * ONE if self.cs is None else self.cs.setdefault(key, 1_000 * ONE)
+
+    def move_cs(self, key, change):
+        if self.cs is not None:
+            self.cs[key] = self.cs_balance(key) + change
 
     # ---- getters: text, or a Variant
 
@@ -153,6 +166,7 @@ class FakeBridge:
     def run(self, source, contract, method, params, cs=0, data=""):
         """Runs a signed transaction: (what it returned, or None when the contract refused; note)."""
         s = self.scenario()
+        self.move_cs(source, -17_480)
         if s.get("refuse"):
             return None, "refused as the scenario asks"
         try:
@@ -168,6 +182,7 @@ class FakeBridge:
             if s.get("blocked") or cs < 10 * ONE or not FLOOR <= price <= CEIL:
                 raise Refused("offer outside the rules")
             self.asks.append([self.next_ask, source, price, cs])
+            self.move_cs(source, -cs)
             self.next_ask += 1
             return v(v_string=f"ask {self.next_ask - 1}")
         if exchange and method == "cancelAsk" and len(params) == 1 and params[0].v_long is not None:
@@ -175,10 +190,12 @@ class FakeBridge:
             if not mine:
                 raise Refused("no such offer")
             self.asks.remove(mine[0])
+            self.move_cs(source, mine[0][3])
             return v(v_void=0)
         if exchange and method == "claimCs" and not params:
             if self.claimable.get(source, 0) < ONE:
                 raise Refused("nothing to collect")
+            self.move_cs(source, self.claimable[source])
             self.claimable[source] = 0
             return v(v_void=0)
         if contract == self.token and method == "toExchange" and len(params) == 2:
@@ -209,7 +226,9 @@ class FakeBridge:
             quantity = min(left * ONE // a[2], a[3])
             if a[2] > (price or CEIL) or quantity <= 0:
                 break
-            left -= -(-quantity * a[2] // ONE)
+            cost = -(-quantity * a[2] // ONE)
+            left -= cost
+            self.csusdc[a[1]] = self.balance(a[1]) + cost
             bought += quantity
             a[3] -= quantity
         self.asks = [a for a in self.asks if a[3] > 0]
