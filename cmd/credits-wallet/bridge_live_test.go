@@ -54,9 +54,20 @@ func TestBridgeLive(t *testing.T) {
 		t.Logf("live.sh %v (%s): %s", args, time.Since(start).Round(time.Second), strings.TrimSpace(string(out)))
 	}
 	r := &liveRig{t: t, patience: 10 * time.Minute, quiet: 15,
-		fund:    func(address string) { sh("fund", address) },
-		deposit: func(address, usdc string) { sh("deposit", address, usdc) },
-		claim:   func(id int64) { sh("claim", fmt.Sprint(id)) }}
+		fund:  func(address string) { sh("fund", address) },
+		claim: func(id int64) { sh("claim", fmt.Sprint(id)) }}
+	// A deposit also buys CS with 2 % of it, at least 1 csUSDC, some time after the rest is credited:
+	// with no offers that part comes back. It must be over before the first offer, or it buys from it.
+	r.deposit = func(address, usdc string) {
+		sh("deposit", address, usdc)
+		all := r.units(usdc)
+		r.until("the part of the deposit for CS back", func() string {
+			if s := r.status("buyer"); r.units(s.CsUSDC) < all-all/100 { // the fees are about 0.5 %
+				return s.CsUSDC + " csUSDC, " + s.Collect + " CS to collect"
+			}
+			return ""
+		})
+	}
 	r.open(net.Nodes[0].API, net.Nodes[0].Diag)
 	r.trade()
 }
@@ -207,7 +218,11 @@ func (r *liveRig) do(gain amount.Amount, account string, args ...string) opJSON 
 		}
 		return "cost " + cost.String() + " CS"
 	})
-	r.t.Logf("COST bridge %s: %s CS in all, %s CS of the call itself (done after %s)", args[0], cost, v.Fee, took)
+	call := "unknown" // the node's answer did not have it
+	if v.Fee != "" {
+		call = v.Fee + " CS"
+	}
+	r.t.Logf("COST bridge %s: %s CS in all, the call itself %s (done after %s)", args[0], cost, call, took)
 	return v
 }
 
