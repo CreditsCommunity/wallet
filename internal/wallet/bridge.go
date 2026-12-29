@@ -356,7 +356,7 @@ func (p *SendPlan) BridgeNotes() []string {
 		return []string{"CS you do not collect are sent to this account by the relayers after about 30 days, sooner when many are waiting."}
 	case KindBridgeWithdraw:
 		return []string{"The csUSDC are destroyed now: this cannot be undone.",
-			"Collecting the USDC takes the wallet of that address and some POL. They can wait 24 hours or longer in the bridge's queue."}
+			"The USDC are collected on the bridge's page with any Polygon wallet and some POL: they always go to that address. Large withdrawals, or many on the same day, can wait 24 hours or longer."}
 	}
 	return nil
 }

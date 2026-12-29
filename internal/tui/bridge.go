@@ -222,7 +222,7 @@ func newBridgeForm(s *bridgeScreen, kind wallet.Kind) *sendScreen {
 		n.fields = newForm("csUSDC", "Polygon")
 		n.fields.inputs[0].Placeholder = "csUSDC to move, the bridge's fee included"
 		n.fields.inputs[1].Placeholder = "0x… address that will collect the USDC"
-		n.hint = "Use the address of your own wallet, never an exchange's deposit address:\nthe USDC are collected with that wallet, on the bridge's page."
+		n.hint = "Use the address of your own wallet, never an exchange's deposit address:\nit cannot be changed later, and an exchange may not credit the USDC."
 	}
 	return n
 }

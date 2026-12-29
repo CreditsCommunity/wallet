@@ -652,9 +652,10 @@ tutte). Compaiono solo le azioni che il bridge accetta in quel momento.
   quelli in attesa sono molti.
 - **Spostare su Polygon.** Almeno 5 csUSDC al lancio. Usa l'indirizzo del **tuo wallet**, mai
   l'indirizzo di deposito di un exchange, e controllalo per intero: i csUSDC vengono distrutti
-  subito e nessuno può recuperarli da un indirizzo sbagliato. Poi ritira gli USDC sulla pagina che
-  il wallet ti mostra, con il wallet di quell'indirizzo e un po' di POL per il gas. Possono restare
-  in coda nel bridge per 24 ore o più.
+  subito, l'indirizzo non si può più cambiare e un exchange potrebbe non accreditare un pagamento che
+  arriva da un contratto. Poi ritira gli USDC sulla pagina che il wallet ti mostra, con un qualsiasi
+  wallet Polygon e un po' di POL per il gas: vanno sempre all'indirizzo che hai indicato. I prelievi
+  grandi, o molti nello stesso giorno, possono aspettare 24 ore o più.
 
 **Quanto costa.** La commissione del bridge è in csUSDC e il riepilogo la mostra prima della firma.
 Al lancio è lo 0,1 % di un acquisto e lo 0,5 % di uno spostamento su Polygon, almeno 0,05 csUSDC

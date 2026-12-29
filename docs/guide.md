@@ -629,10 +629,11 @@ actions that the bridge accepts at that moment are shown.
 - **Collect.** CS that you do not collect are sent to you by the relayers after about 30 days,
   sooner when many are waiting.
 - **Move to Polygon.** At least 5 csUSDC at launch. Use the address of **your own wallet**, never an
-  exchange's deposit address, and check it whole: the csUSDC are destroyed at once and nobody can
-  bring them back from a wrong address. Then collect the USDC on the page that the wallet shows,
-  with the wallet of that address and some POL for the gas. They can wait 24 hours or longer in the
-  bridge's queue.
+  exchange's deposit address, and check it whole: the csUSDC are destroyed at once, the address
+  cannot be changed later, and an exchange may not credit a payment that comes from a contract. Then
+  collect the USDC on the page that the wallet shows, with any Polygon wallet and some POL for the
+  gas: they always go to the address you gave. Large withdrawals, or many on the same day, can wait
+  24 hours or longer.
 
 **What it costs.** The bridge's fee is in csUSDC and the review shows it before you sign. At launch
 it is 0.1 % of a buy and 0.5 % of a move to Polygon, at least 0.05 csUSDC each time; votes can
