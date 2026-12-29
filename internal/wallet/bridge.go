@@ -22,7 +22,7 @@ import (
 // checked first (a refused call costs its fee), signed once, written to a local journal before it
 // is sent, and confirmed from the contracts' state (bridgeops.go).
 
-// BridgeMaxFee is the max fee signed for the bridge's calls, 0.1 CS: they cost about 0.02 to 0.03
+// BridgeMaxFee is the max fee signed for the bridge's calls, 0.1 CS: they cost about 0.0175 to 0.0262
 // CS, and a wallet with csUSDC but little CS must be able to trade.
 var BridgeMaxFee = amount.EncodeCommission(0.1)
 

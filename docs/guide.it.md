@@ -613,6 +613,69 @@ allora letto dal contratto).
 Un trasferimento di token costa circa 0.0175 CS più l'esecuzione; il saldo in CS deve coprire anche
 la commissione massima firmata (1 CS), che il nodo trattiene mentre la chiamata è in esecuzione.
 
+### Il bridge USDC
+
+> **Non ancora disponibile.** I contratti del bridge non sono su mainnet. Finché una release del
+> wallet non ne conosce gli indirizzi, ogni comando qui sotto risponde "the bridge is not available
+> on this network".
+
+Il bridge collega CREDITS e Polygon. Su CREDITS usa i **csUSDC**, un token che rappresenta gli USDC
+custoditi nel vault del bridge su Polygon. Con il wallet puoi vendere CS in cambio di csUSDC,
+comprare CS con i csUSDC e spostare i csUSDC su Polygon come USDC. I csUSDC arrivano sul tuo account
+quando vendi CS, oppure con un deposito di USDC su Polygon, che si fa con un wallet Polygon e non
+con questo. Un deposito converte anche una sua piccola parte in CS: per questo puoi trovare CS da
+ritirare che non hai comprato.
+
+`x` nella schermata principale apre il bridge per l'account selezionato: i prezzi del giorno, le
+offerte più basse, le tue offerte, gli acquisti in corso e l'ultima operazione (`h` le mostra
+tutte). Compaiono solo le azioni che il bridge accetta in quel momento.
+
+| Tasto | Comando | Cosa fa |
+|---|---|---|
+| `s` | `bridge sell main 1000 0.0105` | offre 1000 CS a 0.0105 csUSDC per un CS |
+| `x` | `bridge cancel main 12` | ritira l'offerta 12 |
+| `b` | `bridge buy main 20 --max-price 0.011` | spende 20 csUSDC sulle offerte più basse |
+| `c` | `bridge collect main` | riceve i CS comprati |
+| `w` | `bridge withdraw main 50 0x…` | sposta 50 csUSDC a un indirizzo su Polygon |
+| `r` | `bridge status main` | legge di nuovo il bridge (gratis) |
+
+- **Vendere.** Almeno 10 CS, a un prezzo dentro l'intervallo del giorno. I CS lasciano subito il tuo
+  account e tornano se annulli. Un'offerta aspetta che qualcuno la compri: può volerci molto, o non
+  succedere mai.
+- **Comprare.** Almeno 1 csUSDC, e abbastanza per 1 CS se non ne hai da ritirare. L'importo che
+  scrivi comprende la commissione del bridge, che si paga **anche se non viene comprato nulla**.
+  Senza un tuo prezzo massimo il limite è il prezzo più alto di oggi; `any` significa nessun limite.
+  I relayer eseguono l'acquisto, di solito in qualche minuto. Poi i CS aspettano che tu li ritiri, e
+  i csUSDC non spesi tornano indietro. Se le offerte peggiorano dopo il riepilogo, il wallet non
+  invia nulla e ti chiede di rivedere l'acquisto.
+- **Ritirare.** I CS che non ritiri ti vengono inviati dai relayer dopo circa 30 giorni, prima se
+  quelli in attesa sono molti.
+- **Spostare su Polygon.** Almeno 5 csUSDC al lancio. Usa l'indirizzo del **tuo wallet**, mai
+  l'indirizzo di deposito di un exchange, e controllalo per intero: i csUSDC vengono distrutti
+  subito e nessuno può recuperarli da un indirizzo sbagliato. Poi ritira gli USDC sulla pagina che
+  il wallet ti mostra, con il wallet di quell'indirizzo e un po' di POL per il gas. Possono restare
+  in coda nel bridge per 24 ore o più.
+
+**Quanto costa.** La commissione del bridge è in csUSDC e il riepilogo la mostra prima della firma.
+Al lancio è lo 0,1 % di un acquisto e lo 0,5 % di uno spostamento su Polygon, almeno 0,05 csUSDC
+ogni volta; i voti possono cambiarla. Chi vende non paga commissioni al bridge. In più c'è la
+commissione della rete, in CS. Questi sono i costi di una sola prova su una rete di test privata
+senza altro traffico (dicembre 2026); su mainnet possono essere diversi:
+
+| Operazione | Commissione di rete, in CS |
+|---|---|
+| vendere, comprare, spostare su Polygon | circa 0,0175 |
+| annullare un'offerta, ritirare | circa 0,0262 (il bridge ti invia anche i CS) |
+
+La commissione massima firmata è 0,1 CS, e per ogni operazione l'account deve avere almeno quei CS
+(per una vendita, oltre ai CS offerti).
+
+**L'esito.** Una transazione in un blocco non basta: il wallet legge dai contratti del bridge se
+l'operazione è stata eseguita. Se dice che l'esito "is not known yet", **non ripetere
+l'operazione**: `bridge status`, o la schermata del bridge, la cerca di nuovo. Negli script il
+codice di uscita è 0 solo quando l'operazione è eseguita. Per un acquisto, eseguita significa
+registrata: i CS arrivano dopo.
+
 ### Cronologia
 
 `h` nell'interfaccia (`t` per i trasferimenti di token, `e` per esportare un CSV); da riga di
@@ -756,6 +819,8 @@ inviare senza `--yes`, e `account new` richiede `--words-file FILE` (oppure `--s
 | Token "found from history (may be incomplete on a pruned node)" | Il nodo non ha una cache dei token. Attiva `tokens_cache=true` in `[api]` del suo `config.ini` e riavvialo, oppure aggiungi il token con `token add`. |
 | Manca un token anche se la cache è attiva | La cache è stata attivata dopo il pruning, o il nodo è partito da uno snapshot: conosce tutti i token, ma non i wallet che li hanno usati l'ultima volta prima del suo blocco più vecchio. Aggiungi il token con `token add` (il suo saldo viene letto dal contratto). Anche il primo avvio del nodo con la cache attiva richiede un po' (log: `tokens loaded!`). |
 | "the executor lost the errors" durante la compilazione | L'esecutore di contratti del nodo non ha restituito le righe di errore; correggi il sorgente con un IDE oppure aggiorna l'esecutore del nodo. |
+| "the bridge is not available on this network" | Questa release non conosce un bridge sulla rete del profilo: vedi [Il bridge USDC](#il-bridge-usdc). |
+| "the outcome of the … is not known yet" (bridge) | Non ripeterla. `bridge status ACCOUNT` la cerca di nuovo. |
 | "sent, but … check history later" | Non inviare di nuovo. Controlla `history` tra un minuto: la transazione è in un blocco, oppure è scaduta e puoi inviare di nuovo. |
 | Schermo illeggibile | Usa un terminale con UTF-8 e almeno 80×24 (Windows Terminal su Windows). |
 | Incollando un indirizzo compare "not a CREDITS address" | Quello che hai incollato non è un indirizzo completo: copialo di nuovo, per intero. Se l'indirizzo copiato è giusto e quello incollato è diverso, qualcosa su questo computer ha cambiato gli appunti: non inviare. |
