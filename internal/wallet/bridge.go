@@ -343,6 +343,24 @@ type BridgePlan struct {
 	recheck func(context.Context) error
 }
 
+// BridgeNotes are the sentences the review of a bridge plan must say, besides its amounts and warnings.
+func (p *SendPlan) BridgeNotes() []string {
+	switch p.Kind {
+	case KindBridgeSell:
+		return []string{"The CS leave the account now. The offer stays until it is bought or you cancel it: you may wait long, or never find a buyer. It also waits on days whose range leaves its price out."}
+	case KindBridgeCancel:
+		return []string{"What is bought before the cancel runs is sold."}
+	case KindBridgeBuy:
+		return []string{"Others can trade first: the offers and the day's room can change."}
+	case KindBridgeCollect:
+		return []string{"CS you do not collect are sent to this account by the relayers after about 30 days, sooner when many are waiting."}
+	case KindBridgeWithdraw:
+		return []string{"The csUSDC are destroyed now: this cannot be undone.",
+			"Collecting the USDC takes the wallet of that address and some POL. They can wait 24 hours or longer in the bridge's queue."}
+	}
+	return nil
+}
+
 func (w *Wallet) startBridge(ctx context.Context, account string, kind Kind) (*SendPlan, *Bridge, bridge.Status, error) {
 	p, err := w.start(ctx, account, kind)
 	if err != nil {
@@ -565,16 +583,26 @@ func (w *Wallet) PrepareBridgeBuy(ctx context.Context, account, usdcText, maxPri
 	if bp.From, err = b.next(ctx, "getNextCreditId"); err != nil {
 		return nil, err
 	}
-	fee := e.Fee
 	bp.recheck = func(ctx context.Context) error {
 		return b.again(w, func(s bridge.Status) error {
 			if err := refresh(ctx); err != nil {
 				return err
 			}
-			if in.Params.SwapFee(spend) != fee {
+			if in.Params.SwapFee(spend) != e.Fee {
 				return errors.New("the bridge's fee has changed: review the buy again")
 			}
-			return s.CheckBuy(in)
+			if err := s.CheckBuy(in); err != nil {
+				return err
+			}
+			book, err := b.Book(ctx)
+			if err != nil {
+				return err
+			}
+			// less than reviewed, or more of the account's own: that is another buy
+			if now := bridge.EstimateBuy(book, s.Band, in.Params, p.From, spend, price, claimable); now.CS < e.CS || now.Own > e.Own {
+				return errors.New("the offers have changed: review the buy again")
+			}
+			return nil
 		})(ctx)
 	}
 	return w.bridgeCall(ctx, p, b.Token, false, "toExchange", []string{"java.math.BigDecimal", "java.math.BigDecimal"},

@@ -177,6 +177,24 @@ func newFlow(t *testing.T) *flow {
 	return f
 }
 
+// Others buy the offers between the review and the signature: the buy would pay its fee for nothing.
+func TestBridgeOffersGone(t *testing.T) {
+	f := newFlow(t)
+	f.key("x")
+	f.key("b")
+	f.text("10")
+	f.key("enter")
+	f.key("enter")
+	f.sees("10 csUSDC, at most 0.012")
+	f.set(map[string]any{"offers_gone": true})
+	f.sign()
+	f.sees("nothing was sent", "the offers have changed")
+	f.key("enter")
+	if n := len(f.m.screen.(*bridgeScreen).now.Ops); n != 0 {
+		t.Errorf("%d operations in the journal, want none", n)
+	}
+}
+
 func TestBridgeFlow(t *testing.T) {
 	f := newFlow(t)
 	f.key("x")

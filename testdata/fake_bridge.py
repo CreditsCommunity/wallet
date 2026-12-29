@@ -7,6 +7,7 @@ between two commands:
   refuse            true: a transaction is recorded and does nothing, as when a contract throws
   lost_answer       true: it works, but the node answers "in progress", without a result
   hold              true: no relayer carries out the buys
+  offers_gone       true: the book is empty, as when others bought everything
   claims            the used places of Exchange's table of CS to collect
 Amounts are whole millionths."""
 import json
@@ -121,7 +122,7 @@ class FakeBridge:
         return f"{dec(REF)}|{dec(FLOOR)}|{dec(CEIL)}|20000|{dec(10_100)}|{dec(0)}"
 
     def exchange_getAsksFrom(self, s, start, count):
-        return self.page([self.ask_text(a) for a in self.book()], start, count)
+        return self.page([] if s.get("offers_gone") else [self.ask_text(a) for a in self.book()], start, count)
 
     def exchange_getAsk(self, s, i):
         return next((self.ask_text(a) for a in self.asks if a[0] == i.v_long), "")

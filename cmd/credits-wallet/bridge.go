@@ -237,7 +237,6 @@ func printBridgePlan(e io.Writer, p *wallet.SendPlan) {
 	switch p.Kind {
 	case wallet.KindBridgeSell:
 		fmt.Fprintf(e, "  Offer    %s CS at %s csUSDC for one CS (accepted today: %s to %s)\n", b.CS, b.Price, b.Status.Band.Floor, b.Status.Band.Ceil)
-		fmt.Fprintf(e, "           the CS leave the account now; 'bridge cancel' takes back what is not sold\n")
 	case wallet.KindBridgeCancel:
 		fmt.Fprintf(e, "  Offer    %d: %s CS come back\n", b.Ask, b.CS)
 	case wallet.KindBridgeBuy:
@@ -248,14 +247,17 @@ func printBridgePlan(e io.Writer, p *wallet.SendPlan) {
 		}
 		fmt.Fprintf(e, "  Spend    %s csUSDC, %s\n", b.Spend, limit)
 		fmt.Fprintf(e, "  Bridge   fee %s csUSDC, paid even if nothing is bought\n", b.Fee)
-		fmt.Fprintf(e, "  Estimate %s CS at %s on average, %s csUSDC back (offers can change before it runs)\n", x.CS, x.Average(), x.Back)
+		fmt.Fprintf(e, "  Estimate %s CS at %s on average, %s csUSDC back\n", x.CS, x.Average(), x.Back)
 	case wallet.KindBridgeCollect:
 		fmt.Fprintf(e, "  Collect  %s CS\n", b.CS)
 	case wallet.KindBridgeWithdraw:
 		fmt.Fprintf(e, "  Spend    %s csUSDC\n", b.Spend)
 		fmt.Fprintf(e, "  Bridge   fee %s csUSDC\n", b.Fee)
-		fmt.Fprintf(e, "  Receive  %s USDC on Polygon, to claim there (the claim costs a little POL)\n", b.Net)
+		fmt.Fprintf(e, "  Receive  %s USDC, to claim on Polygon\n", b.Net)
 		fmt.Fprintf(e, "  To       %s  (nobody can bring it back from a wrong address)\n", bridge.ShowEVM(b.To))
+	}
+	for _, n := range p.BridgeNotes() {
+		fmt.Fprintf(e, "  Note     %s\n", n)
 	}
 	fmt.Fprintf(e, "  Contract %s\n", keys.Address(p.To))
 	for _, w := range b.Warnings {

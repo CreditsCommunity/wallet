@@ -489,7 +489,6 @@ func bridgeLines(p *wallet.SendPlan) [][2]string {
 	b := p.Bridge
 	var rows [][2]string
 	add := func(label, value string) { rows = append(rows, [2]string{label, value}) }
-	say := func(text string) { rows = appendText(rows, "", text, stDim) }
 	for _, w := range b.Warnings {
 		rows = appendText(rows, "WARNING", w, stBad)
 	}
@@ -497,10 +496,8 @@ func bridgeLines(p *wallet.SendPlan) [][2]string {
 	case wallet.KindBridgeSell:
 		add("Offer", fmt.Sprintf("%s CS at %s csUSDC for one CS", grouped(b.CS), b.Price))
 		add("You get", fmt.Sprintf("%s csUSDC if all is bought", grouped(bridge.Value(b.CS, b.Price))))
-		say("The CS leave the account now. The offer stays until it is bought or you cancel it: you may wait long, or never find a buyer. It also waits on days whose range leaves its price out.")
 	case wallet.KindBridgeCancel:
 		add("Offer", fmt.Sprintf("%d: about %s CS come back", b.Ask, grouped(b.CS)))
-		say("What is bought before the cancel runs is sold.")
 	case wallet.KindBridgeBuy:
 		x := b.Estimate
 		limit := "at most " + b.Price.String() + " csUSDC for one CS"
@@ -511,15 +508,16 @@ func bridgeLines(p *wallet.SendPlan) [][2]string {
 		add("Bridge fee", grouped(b.Fee)+" csUSDC, paid even if nothing is bought")
 		add("Estimate", fmt.Sprintf("%s CS at %s on average", grouped(x.CS), x.Average()))
 		add("", grouped(x.Back)+" csUSDC come back")
-		say("Others can trade first: the offers and the day's room can change.")
 	case wallet.KindBridgeCollect:
 		add("Collect", grouped(b.CS)+" CS, to this account")
 	case wallet.KindBridgeWithdraw:
-		add("Spend", grouped(b.Spend)+" csUSDC, destroyed now: this cannot be undone")
+		add("Spend", grouped(b.Spend)+" csUSDC")
 		add("Bridge fee", grouped(b.Fee)+" csUSDC")
 		add("Receive", grouped(b.Net)+" USDC, to collect on Polygon")
 		add("To", highlightAddress(bridge.ShowEVM(b.To)))
-		say("Collecting them takes the wallet of that address and some POL. They can wait 24 hours or longer in the bridge's queue.")
+	}
+	for _, n := range p.BridgeNotes() {
+		rows = appendText(rows, "", n, stDim)
 	}
 	add("Contract", keys.Address(p.To))
 	return rows

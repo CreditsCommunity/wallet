@@ -296,11 +296,11 @@ func TestBridgeReviewsAndOutcomes(t *testing.T) {
 	}{
 		wallet.KindBridgeSell:    {wallet.BridgePlan{CS: 1000 * bridge.One, Price: 10_500}, []string{"1,000 CS at 0.0105 csUSDC", "10.5 csUSDC if all is bought", "or never find a buyer"}},
 		wallet.KindBridgeCancel:  {wallet.BridgePlan{CS: 1000 * bridge.One, Ask: 1842}, []string{"1842: about 1,000 CS come back"}},
-		wallet.KindBridgeCollect: {wallet.BridgePlan{CS: 7 * bridge.One}, []string{"7 CS, to this account"}},
+		wallet.KindBridgeCollect: {wallet.BridgePlan{CS: 7 * bridge.One}, []string{"7 CS, to this account", "after about 30 days"}},
 		wallet.KindBridgeBuy: {wallet.BridgePlan{Spend: 100 * bridge.One, Fee: 100_000, Estimate: &bridge.Estimate{CS: 9_000 * bridge.One, Spent: 90 * bridge.One, Back: 9_900_000}},
 			[]string{"ANY price", "0.1 csUSDC, paid even if nothing is bought", "9,000 CS at 0.01 on average", "9.9 csUSDC come back"}},
 		wallet.KindBridgeWithdraw: {wallet.BridgePlan{Spend: 100 * bridge.One, Fee: 500_000, Net: 99_500_000, To: polygon},
-			[]string{"cannot be undone", "99.5 USDC", "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed", "some POL"}},
+			[]string{"cannot be undone", "99.5 USDC", "24 hours or longer", "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed", "some POL"}},
 	} {
 		c.b.Warnings, c.b.ClaimPage = warnings, "https://claim.example"
 		p := &wallet.SendPlan{Kind: kind, Account: "main", From: pub, To: pub, InnerID: 7, Network: config.Mainnet, MaxFee: wallet.BridgeMaxFee, Bridge: &c.b,

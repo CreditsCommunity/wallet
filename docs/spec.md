@@ -744,7 +744,7 @@ that it is not available.
   zero. The offers are read in overlapping pages, again when they moved in between.
 - **Checks**: a call the contracts refuse still costs its fee, so the wallet applies their rules when
   it prepares the operation and again just before signing (range of the day, pause, block, limits,
-  balances, the bridge's fee). A pause that cannot be read counts as closed for buys and withdrawals.
+  balances, the bridge's fee, and for a buy the offers: fewer CS than reviewed, and nothing is sent). A pause that cannot be read counts as closed for buys and withdrawals.
 - **Max fee**: 0.1 CS signed, not the usual 1 CS.
 - **Journal**: `bridge/<address>/` in the data folder, one file per operation (mode 600, public data),
   written before the transaction is sent; without it nothing is sent.

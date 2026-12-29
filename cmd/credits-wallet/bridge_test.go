@@ -212,6 +212,11 @@ func TestBridgeRefusals(t *testing.T) {
 	r.set(nil)
 	plan("NOTHING would be bought", "buy", "test", "10", "--max-price", "0.0095")
 	plan("0.099609375 CS signed", "sell", "test", "20", "0.01")
+	// and say what the screen says
+	plan("you may wait long, or never find a buyer", "sell", "test", "20", "0.01")
+	plan("Others can trade first", "buy", "test", "10")
+	plan("this cannot be undone", "withdraw", "test", "6", polygonAddr)
+	plan("24 hours or longer", "withdraw", "test", "6", polygonAddr)
 
 	for _, args := range [][]string{{"bridge"}, {"bridge", "status"}, {"bridge", "sell", "test", "20"}, {"bridge", "burn", "test"}, {"bridge", "collect", "test", "--max-price", "1"}} {
 		if _, code := runWallet(t, args...); code != 2 {
