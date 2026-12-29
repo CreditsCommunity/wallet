@@ -89,7 +89,7 @@ I binari sono riproducibili: lo stesso tag compilato di nuovo dà gli stessi fil
    ./credits-wallet
    ```
 
-   La riga in alto mostra la rete (MAINNET in rosso) e il nodo. `?` mostra i tasti, `q` esce.
+   La riga in alto mostra la rete (MAINNET in rosso) e il nodo. `?` mostra i tasti (↑/↓ per scorrere), `q` esce.
    Ogni funzione esiste anche come comando (`credits-wallet help`).
 4. **Sblocca il wallet.** L'interfaccia si apre sulla schermata di sblocco: nomi e indirizzi
    degli account, nient'altro. Scegline uno con le frecce, premi Invio e scrivi la password del

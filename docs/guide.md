@@ -88,7 +88,7 @@ The binaries are reproducible: the same tag built again gives the same files (se
    ./credits-wallet
    ```
 
-   The top line shows the network (MAINNET in red) and the node. `?` shows the keys, `q` quits.
+   The top line shows the network (MAINNET in red) and the node. `?` shows the keys (↑/↓ scroll), `q` quits.
    Every function also exists as a command (`credits-wallet help`).
 4. **Unlock the wallet.** The interface opens on the unlock screen: the accounts' names and
    addresses, nothing else. Choose one with the arrows, press Enter and type the wallet password;
