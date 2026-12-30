@@ -122,7 +122,10 @@ func newFlow(t *testing.T) *flow {
 		}
 		t.Skip("python3 with thriftpy2, PyNaCl and base58 not available")
 	}
-	home, env := t.TempDir(), os.Environ() // python finds its packages in the real home
+	home, env := t.TempDir(), os.Environ()        // python finds its packages in the real home
+	if err := os.Chmod(home, 0o700); err != nil { // the folder of the bridge's addresses
+		t.Fatal(err)
+	}
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	f := &flow{t: t, scenario: filepath.Join(home, "scenario.json")}

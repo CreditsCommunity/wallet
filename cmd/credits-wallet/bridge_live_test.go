@@ -74,6 +74,9 @@ func TestBridgeLive(t *testing.T) {
 // The same steps against the fake bridge, so that the test itself is known to work.
 func TestBridgeLiveStepsOnFake(t *testing.T) {
 	home := t.TempDir()
+	if err := os.Chmod(home, 0o700); err != nil { // the folder of the bridge's addresses
+		t.Fatal(err)
+	}
 	scenario, addresses := filepath.Join(home, "scenario.json"), filepath.Join(home, "bridge.json")
 	for path, text := range map[string]string{
 		scenario: `{"token": "` + bridgeToken + `", "exchange": "` + bridgeExchange + `", "ledger": true}`,

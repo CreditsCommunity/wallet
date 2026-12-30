@@ -5,8 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"runtime"
 	"strings"
+
+	"github.com/CreditsCommunity/wallet/internal/config"
 )
 
 const mainnetUUID uint64 = 11024959585341937636 // node.MainnetUUID
@@ -25,18 +26,10 @@ func TestAddressesOf(uuid uint64, path string) (a Addresses, err error) {
 	if _, compiled := networks[uuid]; compiled {
 		return AddressesOf(uuid)
 	}
-	st, err := os.Stat(path)
-	switch {
-	case errors.Is(err, os.ErrNotExist):
+	data, err := config.ReadSafe(path, maxTestFile, "the file of the bridge's addresses")
+	if errors.Is(err, os.ErrNotExist) {
 		return Addresses{}, fmt.Errorf("%w: there is no file %s, which the test network's script writes", ErrNotAvailable, path)
-	case err != nil:
-		return Addresses{}, err
-	case !st.Mode().IsRegular() || st.Size() > maxTestFile:
-		return Addresses{}, fmt.Errorf("%s: not a file of the bridge's addresses", path)
-	case runtime.GOOS != "windows" && st.Mode().Perm()&0o022 != 0:
-		return Addresses{}, fmt.Errorf("%s can be changed by other users: refused (chmod go-w)", path)
 	}
-	data, err := os.ReadFile(path)
 	if err != nil {
 		return Addresses{}, err
 	}

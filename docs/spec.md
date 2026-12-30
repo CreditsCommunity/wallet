@@ -758,8 +758,9 @@ answers that it is not available.
   read from a node. A test network made anew has other ones: they come from the file its
   script writes, `~/credits-live/wallet-testnet.json` or the profile's `bridge_file` (relative to the
   configuration's folder), only on a profile that is not on mainnet, with a node on this machine or on
-  a private network that tells its uuid, and only for that uuid. A file that names mainnet or that
-  other users can change is refused; compiled addresses always win.
+  a private network that tells its uuid, and only for that uuid. A file that names mainnet is refused, and
+  so is one that is not the user's (or root's) or that others can write to, itself or its folder.
+  Compiled addresses always win.
 - **Reads** are free getters. An answer that is not exactly in its expected form is an error, never a
   zero. The offers are read in overlapping pages, again when they moved in between.
 - **Checks**: a call the contracts refuse still costs its fee, so the wallet applies their rules when

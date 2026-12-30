@@ -27,6 +27,9 @@ type bridgeRig struct {
 
 func newBridgeRig(t *testing.T) *bridgeRig {
 	r := &bridgeRig{t: t, home: t.TempDir()}
+	if err := os.Chmod(r.home, 0o700); err != nil { // the folder of the bridge's addresses
+		t.Fatal(err)
+	}
 	t.Setenv("CREDITS_WALLET_HOME", r.home)
 	r.scenario = filepath.Join(r.home, "scenario.json")
 	r.set(nil)

@@ -14,7 +14,11 @@ import (
 
 // The file of a test network's addresses: only for that network, never for mainnet.
 func TestTestAddresses(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "wallet-testnet.json")
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o700); err != nil { // the folder of the bridge's addresses
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "wallet-testnet.json")
 	good := fmt.Sprintf(`{"token":%q,"exchange":%q,"vault":"0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed","usdc":"0xfB6916095ca1df60bB79Ce92cE3Ea74c37c5d359","claim_page":"http://127.0.0.1:8640/claim/"}`,
 		keys.Address(wallet(1)), keys.Address(wallet(2)))
 	write := func(text string, mode os.FileMode) {
@@ -55,7 +59,7 @@ func TestTestAddresses(t *testing.T) {
 	write(`{`, 0o600)
 	refused(42, path)
 	write(strings.Repeat(" ", maxTestFile+1), 0o600)
-	refused(42, "not a file of")
+	refused(42, "larger than")
 	if runtime.GOOS != "windows" {
 		write(`{"42":`+good+`}`, 0o622)
 		refused(42, "other users")
