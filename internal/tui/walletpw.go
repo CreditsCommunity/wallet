@@ -173,6 +173,7 @@ func (s *migrateScreen) update(m *model, msg tea.Msg) tea.Cmd {
 		s.form.wipe()
 		s.step, s.err = migWorking, nil
 		w, choose, epoch := m.w, s.choose, m.epoch
+		m.working++
 		return func() tea.Msg {
 			defer keys.Zero(pw)
 			var ws *wallet.Session
@@ -207,6 +208,7 @@ func (s *migrateScreen) update(m *model, msg tea.Msg) tea.Cmd {
 		}
 		s.step = migWorking
 		w, epoch := m.w, m.epoch
+		m.working++
 		return func() tea.Msg {
 			defer keys.Zero(pw)
 			return migratedOneMsg{epoch: epoch, name: f.Name, err: w.MigrateAccount(sess, f, pw)}
@@ -343,6 +345,7 @@ func (s *passwordScreen) update(m *model, msg tea.Msg) tea.Cmd {
 		s.form.wipe()
 		s.busy, s.err = true, nil
 		w, epoch := m.w, m.epoch
+		m.working++
 		return func() tea.Msg {
 			defer keys.Zero(old)
 			return passwordChangedMsg{epoch: epoch, err: w.AbandonPasswordChange(old)}
@@ -361,6 +364,7 @@ func (s *passwordScreen) update(m *model, msg tea.Msg) tea.Cmd {
 	}
 	s.busy, s.err = true, nil
 	w, epoch := m.w, m.epoch
+	m.working++
 	return func() tea.Msg {
 		defer keys.Zero(old)
 		defer keys.Zero(pw)
@@ -478,6 +482,7 @@ func stale(m *model, msg tea.Msg) bool {
 	default:
 		return false
 	}
+	m.working = max(m.working-1, 0)
 	if epoch == m.epoch {
 		return false
 	}

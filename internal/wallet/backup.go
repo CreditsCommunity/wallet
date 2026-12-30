@@ -58,6 +58,8 @@ type Backup struct {
 	Accounts []BackupAccount `json:"accounts"`
 	// WalletKey is the wallet's wallet.key (under the wallet password: the backup's own).
 	WalletKey []byte `json:"wallet_key,omitempty"`
+	// Network is "testnet" for the accounts of the test networks; none: mainnet's.
+	Network string `json:"network,omitempty"`
 }
 
 // Wipe zeroes what the backup holds (the key files are encrypted, but nothing of them stays).
@@ -118,6 +120,9 @@ func (w *Wallet) CollectBackup(now time.Time) (b *Backup, problems []error, err 
 		return nil, nil, err
 	}
 	b = &Backup{Format: BackupFormat, Version: 1, Created: now.UTC().Truncate(time.Second), WalletKey: wk}
+	if !w.Profile.Network.IsMainnet() {
+		b.Network = networkGroup(w.Profile.Network)
+	}
 	for _, f := range files {
 		raw, err := readBounded(w.Store.FilePath(f.Name), maxKeyFile)
 		if err != nil {
@@ -347,6 +352,9 @@ type RestorePlan struct {
 
 // PlanRestore compares the backup with the wallet's accounts (the node's key included).
 func (w *Wallet) PlanRestore(b *Backup) ([]RestorePlan, error) {
+	if err := w.checkBackupNetwork(b); err != nil {
+		return nil, err
+	}
 	files, _, err := w.Accounts()
 	if err != nil {
 		return nil, err
@@ -447,6 +455,13 @@ func (w *Wallet) RestoreAccount(p RestorePlan, name string, src, dst *Session) e
 	}
 	if f.Public != a.Address {
 		return errors.New("the key file is of another address")
+	}
+	pub, err := f.PublicKey()
+	if err != nil {
+		return err
+	}
+	if err := w.CheckKeyApart(pub); err != nil {
+		return err
 	}
 	var key ed25519.PrivateKey
 	switch {

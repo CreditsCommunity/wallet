@@ -264,7 +264,7 @@ func TestBridgeOutcomes(t *testing.T) {
 	r.do(0, "done", "cancel", "test", "2")
 
 	// six minutes later (its block moved back in the journal): refused, and buying is open again
-	files, _ := filepath.Glob(filepath.Join(r.home, "bridge", testAddr, "*.json"))
+	files, _ := filepath.Glob(filepath.Join(r.home, "testnet", "bridge", testAddr, "*.json"))
 	moved := 0
 	for _, f := range files {
 		data, _ := os.ReadFile(f)
@@ -299,7 +299,7 @@ func TestBridgeOutcomes(t *testing.T) {
 	}
 
 	// no journal, no send
-	dir := filepath.Join(r.home, "bridge", testAddr)
+	dir := filepath.Join(r.home, "testnet", "bridge", testAddr)
 	os.Rename(dir, dir+".kept")
 	os.WriteFile(dir, []byte("not a folder"), 0o600)
 	r.refused("", "withdraw", "test", "6", polygonAddr)
