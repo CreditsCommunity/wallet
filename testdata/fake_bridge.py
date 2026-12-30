@@ -7,6 +7,7 @@ between two commands:
   refuse            true: a transaction is recorded and does nothing, as when a contract throws
   lost_answer       true: it works, but the node answers "in progress", without a result
   hold              true: no relayer carries out the buys
+  deliver           true: the relayers send the bought CS to their buyers, before the next getter
   offers_gone       true: the book is empty, as when others bought everything
   claims            the used places of Exchange's table of CS to collect
   ledger            true (from the start): CS balances move with the offers and the collections, each
@@ -71,6 +72,10 @@ class FakeBridge:
     # ---- getters: text, or a Variant
 
     def get(self, contract, method, params):
+        if self.scenario().get("deliver"):
+            for key, cs in self.claimable.items():
+                self.claimable[key] = 0
+                self.move_cs(key, cs)
         name = ("token_" if contract == self.token else "exchange_") + method
         if not hasattr(self, name):
             return self.general.Variant(v_string="Credits Node error: Failure: no such method")

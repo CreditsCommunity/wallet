@@ -296,7 +296,7 @@ type BridgeView struct {
 	Book      bridge.Book
 	Mine      []bridge.Ask
 	Buys      []bridge.Credit // in progress
-	Bought    map[int64]bool  // those of them that Exchange has carried out: their CS can be collected
+	Bought    map[int64]bool  // those of them that Exchange has carried out: the relayers send their CS
 }
 
 // View reads the screen's data.
@@ -397,10 +397,11 @@ func (p *SendPlan) BridgeNotes() []string {
 	case KindBridgeBuy:
 		return []string{"Others can trade first: the offers and the day's room can change."}
 	case KindBridgeCollect:
-		return []string{"CS you do not collect are sent to this account by the relayers after about 30 days, sooner when many are waiting."}
+		return []string{"You need not do this: the relayers send 0.1 CS or more to this account by themselves, usually in a minute or two, and less than that after about 30 days."}
 	case KindBridgeWithdraw:
 		return []string{"The csUSDC are destroyed now: this cannot be undone.",
-			"The USDC are collected on the bridge's page with any Polygon wallet and some POL: they always go to that address. Large withdrawals, or many on the same day, can wait 24 hours or longer."}
+			"The relayers send the USDC to that address, usually in a minute or two. Large withdrawals, or many on the same day, can wait 24 hours or longer.",
+			"If they do not arrive, claim them on the bridge's page with any Polygon wallet and some POL: they always go to that address."}
 	}
 	return nil
 }

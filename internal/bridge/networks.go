@@ -15,7 +15,7 @@ type Addresses struct {
 	Exchange ed25519.PublicKey
 	// Vault and USDC are contracts on Polygon (lower case): no withdrawal can go to them.
 	Vault, USDC string
-	// ClaimPage is the official page where a withdrawal is collected.
+	// ClaimPage is the official page to claim a withdrawal that the relayers did not send.
 	ClaimPage string
 }
 

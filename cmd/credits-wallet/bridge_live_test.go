@@ -16,7 +16,8 @@ import (
 
 // The commands against the bridge's real contracts and relayers, on the private network that the
 // bridge's repository starts (live.sh). Two new accounts trade: an offer bought in part and
-// cancelled, a buy with a rest, the collection, a withdrawal; what each step really costs is logged.
+// cancelled, a buy whose CS the relayers send, one with a rest and collected by hand, a withdrawal; what
+// each step really costs is logged.
 //
 //	CREDITS_WALLET_BRIDGE_LIVE=.../live.json CREDITS_WALLET_BRIDGE_LIVE_SH=.../live.sh \
 //	CREDITS_WALLET_BRIDGE_TESTNET_FILE=.../wallet-testnet.json \
@@ -90,8 +91,14 @@ func TestBridgeLiveStepsOnFake(t *testing.T) {
 	diag := fmt.Sprint(freePort(t))
 	fake := startFakeNode(t, "--bridge", scenario, "--diag-port", diag, "--network-uuid", bridgeUUID)
 	claimed := int64(-1)
+	deliver := func(on bool) {
+		text := `{"token": "` + bridgeToken + `", "exchange": "` + bridgeExchange + `", "ledger": true, "deliver": ` + fmt.Sprint(on) + `}`
+		if err := os.WriteFile(scenario, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	r := &liveRig{t: t, file: addresses, patience: 10 * time.Second, quiet: 1,
-		fund: func(string) {}, deposit: func(string, string) {}, claim: func(id int64) { claimed = id }}
+		fund: func(string) {}, deposit: func(string, string) {}, claim: func(id int64) { claimed = id }, deliver: deliver}
 	r.open(fake.addr, "127.0.0.1:"+diag)
 	r.trade()
 	if claimed != 0 {
@@ -109,6 +116,7 @@ type liveRig struct {
 	fund    func(address string)
 	deposit func(address, usdc string)
 	claim   func(id int64)
+	deliver func(on bool) // the fake's relayers send the bought CS, or not; nil: real ones, after a minute
 }
 
 // open makes the wallet's folder with a node of the network.
@@ -240,13 +248,13 @@ func (r *liveRig) units(text string) bridge.Units {
 	return u
 }
 
-// bought waits until a buy is over: the CS can be collected, the rest came back.
-func (r *liveRig) bought(collect, csusdc bridge.Units) {
+// bought waits until a buy is over: nothing is left to collect, the rest came back.
+func (r *liveRig) bought(csusdc bridge.Units) {
 	r.t.Helper()
-	r.until("the buy carried out by the relayers", func() string {
+	r.until("the buy over", func() string {
 		s := r.status("buyer")
-		if len(s.Buys) != 0 || r.units(s.Collect) != collect || r.units(s.CsUSDC) != csusdc {
-			return fmt.Sprintf("%d buys open, %s CS to collect (want %s), %s csUSDC (want %s)", len(s.Buys), s.Collect, collect, s.CsUSDC, csusdc)
+		if len(s.Buys) != 0 || s.Collect != "0" || r.units(s.CsUSDC) != csusdc {
+			return fmt.Sprintf("%d buys open, %s CS to collect, %s csUSDC (want %s)", len(s.Buys), s.Collect, s.CsUSDC, csusdc)
 		}
 		return ""
 	})
@@ -279,10 +287,24 @@ func (r *liveRig) trade() {
 	}
 	offer := fmt.Sprint(*v.Operation.ID)
 	r.do(amount.Amount{}, "buyer", "buy", "1", "--max-price", "any")
-	collect := (one - one/20) * one / price
-	paid := value(collect)
+	cs := (one - one/20) * one / price
+	paid := value(cs)
 	usdc += -one + (one - one/20) - paid
-	r.bought(collect, usdc)
+	// the relayers send the CS by themselves
+	want := r.cs("buyer").Add(cs.Amount())
+	if r.deliver != nil {
+		r.deliver(true)
+	}
+	r.bought(usdc)
+	r.until("the CS sent by the relayers", func() string {
+		if got := r.cs("buyer"); got.Cmp(want) != 0 {
+			return got.String() + " CS, want " + want.String()
+		}
+		return ""
+	})
+	if r.deliver != nil {
+		r.deliver(false)
+	}
 	earned += paid
 	r.until("the seller's csUSDC", func() string {
 		if s = r.status("seller"); r.units(s.CsUSDC) != earned {
@@ -290,7 +312,7 @@ func (r *liveRig) trade() {
 		}
 		return ""
 	})
-	left := offered - collect
+	left := offered - cs
 	if len(s.Offers) != 1 || !s.Offers[0].Mine || r.units(s.Offers[0].CS) != left {
 		t.Fatalf("the offer bought in part: %+v, want %s CS left", s.Offers, left)
 	}
@@ -305,16 +327,18 @@ func (r *liveRig) trade() {
 	offered = whole(one)
 	r.do(offered.Amount().Neg(), "seller", "sell", offered.String(), price.String())
 	r.do(amount.Amount{}, "buyer", "buy", "3")
-	collect += offered
 	usdc -= one/20 + value(offered)
-	r.bought(collect, usdc)
+	// collected by hand in the minute before the relayers would send them
+	r.until("the CS to collect", func() string {
+		if s = r.status("buyer"); r.units(s.Collect) != offered {
+			return s.Collect + " CS to collect, want " + offered.String()
+		}
+		return ""
+	})
+	r.do(offered.Amount(), "buyer", "collect")
+	r.bought(usdc)
 	if s = r.status("buyer"); len(s.Offers) != 0 {
 		t.Fatalf("after the second buy: %+v", s.Offers)
-	}
-
-	r.do(collect.Amount(), "buyer", "collect")
-	if s = r.status("buyer"); s.Collect != "0" {
-		t.Fatalf("after the collection: %+v", s)
 	}
 
 	v = r.do(amount.Amount{}, "buyer", "withdraw", "6", polygonAddr)

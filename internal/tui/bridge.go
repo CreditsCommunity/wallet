@@ -221,7 +221,7 @@ func newBridgeForm(s *bridgeScreen, kind wallet.Kind) *sendScreen {
 	case wallet.KindBridgeWithdraw:
 		n.fields = newForm("csUSDC", "Polygon")
 		n.fields.inputs[0].Placeholder = "csUSDC to move, the bridge's fee included"
-		n.fields.inputs[1].Placeholder = "0x… address that will collect the USDC"
+		n.fields.inputs[1].Placeholder = "0x… address that will receive the USDC"
 		n.hint = "Use the address of your own wallet, never an exchange's deposit address:\nit cannot be changed later, and an exchange may not credit the USDC."
 	}
 	return n
@@ -300,7 +300,7 @@ func (s *bridgeScreen) view(m *model) string {
 			}
 			how := "waiting for the relayers"
 			if v.Bought[x.ID] {
-				how = "bought: [c] collects the CS"
+				how = "bought: the CS arrive in a minute or two"
 			}
 			below = append(below, truncate(fmt.Sprintf("  buy %d  %s csUSDC  %s", x.ID, grouped(x.Amount), how), m.width))
 		}
@@ -441,7 +441,7 @@ func (s *bridgeScreen) opsView(m *model) string {
 		b.WriteString(l + "\n")
 	}
 	if withdrawals {
-		b.WriteString("\n" + truncate("Withdrawals are collected at "+printable(s.now.ClaimPage), m.width) + "\n")
+		b.WriteString("\n" + truncate("USDC not arrived? Claim them at "+printable(s.now.ClaimPage), m.width) + "\n")
 	}
 	b.WriteString("\n" + keyHelp("↑/↓", "scroll", "Esc", "back"))
 	return b.String()
@@ -513,7 +513,7 @@ func bridgeLines(p *wallet.SendPlan) [][2]string {
 	case wallet.KindBridgeWithdraw:
 		add("Spend", grouped(b.Spend)+" csUSDC")
 		add("Bridge fee", grouped(b.Fee)+" csUSDC")
-		add("Receive", grouped(b.Net)+" USDC, to collect on Polygon")
+		add("Receive", grouped(b.Net)+" USDC on Polygon, sent by the relayers")
 		add("To", highlightAddress(bridge.ShowEVM(b.To)))
 	}
 	for _, n := range p.BridgeNotes() {
@@ -532,7 +532,7 @@ func (s *sendScreen) bridgeDone() string {
 	}
 	b.WriteString(opStyle(s.op).Render(ansi.Wrap(mark+s.op.Describe(), reviewWidth+10, "")) + "\n")
 	if s.op.Outcome == wallet.OutcomeDone && s.op.Kind == wallet.KindBridgeWithdraw {
-		b.WriteString("Collect the USDC at " + printable(s.plan.Bridge.ClaimPage) + "\n")
+		b.WriteString("If the USDC do not arrive, claim them at " + printable(s.plan.Bridge.ClaimPage) + "\n")
 	}
 	if s.result.Block > 0 {
 		fmt.Fprintf(&b, "in block %s, inner id %d, fee %s CS\n", groupInt(s.result.Block), s.result.InnerID, s.result.Fee.String())
