@@ -64,7 +64,11 @@ func (w *Wallet) CheckRecoveryPath(path string, nodeDirs ...string) (string, err
 	if w.NodeKey != nil {
 		nodeDirs = append(nodeDirs, w.NodeKey.Dir)
 	}
-	return CheckRecoveryPath(path, w.DataDir, w.Store.Dir, nodeDirs...)
+	home := w.Home
+	if home == "" {
+		home = w.DataDir
+	}
+	return CheckRecoveryPath(path, home, w.Store.Dir, nodeDirs...)
 }
 
 // CheckRecoveryPath is Wallet.CheckRecoveryPath with the folders given.

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -118,6 +119,8 @@ lock_after_minutes = 10
 
 # a node profile: the API address (HOST:PORT) and its network.
 # network = "mainnet" (the default: full confirmation before sending), "testnet" or "private"
+# (these two have accounts of their own, in the folder testnet). The profile "testnet" exists without
+# a line here: the community's test network started on this machine; [nodes.testnet] replaces it
 [nodes.local]
 address = "127.0.0.1:9090"
 network = "mainnet"
@@ -307,9 +310,13 @@ func (c *Config) Resolve(profile, addressOverride string) (Profile, error) {
 	if name == "" {
 		name = c.Node
 	}
-	p, ok := c.Nodes[name]
+	p, ok := c.profile(name)
 	if !ok {
-		return Profile{}, fmt.Errorf("no node profile %s (known: %s)", echo.Quote(name), strings.Join(c.ProfileNames(), ", "))
+		var known []string
+		for _, k := range c.Choices() {
+			known = append(known, k.Name)
+		}
+		return Profile{}, fmt.Errorf("no node profile %s (known: %s)", echo.Quote(name), strings.Join(known, ", "))
 	}
 	out := *p
 	if addressOverride == "" || addressOverride == p.Address {
@@ -340,7 +347,7 @@ func (c *Config) Resolve(profile, addressOverride string) (Profile, error) {
 // macOS they must not be accessible by group or others. On Windows the wallet does not set ACLs
 // itself: %APPDATA% is private to the user by default, so it warns when CREDITS_WALLET_HOME puts
 // the data outside the user's profile, where the folder's ACL may let others read it.
-func PermissionWarnings(dataDir string) []string {
+func PermissionWarnings(dataDir string, n Network) []string {
 	var warnings []string
 	if runtime.GOOS == "windows" {
 		profile := os.Getenv("USERPROFILE")
@@ -349,7 +356,7 @@ func PermissionWarnings(dataDir string) []string {
 		}
 		return warnings
 	}
-	for _, d := range []string{dataDir, AccountsDir(dataDir)} {
+	for _, d := range slices.Compact([]string{dataDir, NetworkDir(dataDir, n), AccountsDir(NetworkDir(dataDir, n))}) {
 		st, err := os.Stat(d)
 		if err != nil {
 			continue

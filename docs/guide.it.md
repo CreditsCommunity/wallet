@@ -492,6 +492,24 @@ dei dati come `config.toml` se non ce n'è ancora uno (con il percorso completo 
 esistente non viene mai modificato: `credits-wallet --config wallet.toml` usa invece il file della
 configurazione guidata.
 
+### Mainnet e reti di test
+
+`N`, nella schermata di sblocco e in quella principale, sceglie la rete: mainnet o una rete di test.
+Da riga di comando aggiungi `--profile testnet`. Il profilo `testnet` non richiede configurazione: è
+la rete di test della community quando è in esecuzione su questa macchina (API sulla porta 9090,
+porta diag 9401). Un `[nodes.testnet]` in `config.toml` lo sostituisce. Quando cambi rete il wallet si
+blocca, e all'avvio parte sempre da quella abituale.
+
+**Le reti di test hanno account propri**, con una propria password del wallet, nella cartella
+`testnet` dentro la cartella dei dati; i profili `testnet` e `private` li condividono. Una transazione
+firmata non dice per quale rete è: con la stessa chiave su entrambe, una firmata su una rete di test
+potrebbe essere ripetuta su mainnet. Perciò il wallet rifiuta di creare, importare o ripristinare da
+una parte una chiave che è già dall'altra, e un backup torna solo dalla parte in cui è stato fatto. I
+CS di una rete di test non valgono nulla.
+
+Se usavi una rete di test con una versione precedente, i suoi account sono nella cartella di mainnet
+e non compaiono sulle reti di test: crea un nuovo account per i test.
+
 ### Il controllo della rete
 
 Mainnet è il default: il wallet la presume, a meno che il profilo dica `testnet` o `private`. Su
@@ -712,7 +730,8 @@ inviare senza `--yes`, e `account new` richiede `--words-file FILE` (oppure `--s
   amministratore o "airdrop" ne ha bisogno. Chi te le chiede sta rubando.
 - **Account separati per le reti di test.** Una transazione firmata non dice per quale rete è: una
   firmata su una rete di test può essere riutilizzata (replay) su mainnet da chi gestisce o osserva quel nodo
-  di test. Non usare mai altrove un account che contiene CS su mainnet. Dichiara i nodi di test come
+  di test. Il wallet tiene separati gli account (`N` cambia rete): non aggirarlo con una chiave usata
+  in un altro programma. Dichiara i nodi di test come
   `network = "testnet"` (o `private`) nel loro profilo.
 - **Blocca il wallet** (`l`) prima di lasciare il terminale, e tieni breve `lock_after_minutes`.
 - **Tieni i backup fuori dalla macchina.** Un file di backup (`backup export`) è cifrato due volte,

@@ -516,6 +516,9 @@ func (w *Wallet) CreateAccountIn(s *Session, name string, key ed25519.PrivateKey
 	if w.NameTaken(name) {
 		return nil, fmt.Errorf("an account named %q already exists", name)
 	}
+	if err := w.CheckKeyApart(key.Public().(ed25519.PublicKey)); err != nil {
+		return nil, err
+	}
 	f, err := s.Encrypt(name, key)
 	if err != nil {
 		return nil, err

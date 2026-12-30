@@ -70,6 +70,12 @@ ci/release/build.sh      the reproducible release archives
 
 - One file per account in the wallet's data folder (`~/.credits-wallet/` on Linux and macOS,
   `%APPDATA%\credits-wallet\` on Windows), readable by the user only.
+- **Test networks apart**: profiles that are not on mainnet use the folder `testnet/` inside the data
+  folder, with its own `accounts/` (and `wallet.key`), `tokens/` and `contracts/`; mainnet keeps the
+  data folder itself, and `config.toml` is common. A signed transaction names no network, so a key is
+  never on both sides: creating, importing or restoring one that the other side has is refused, and
+  so is sending on a test network with one (a file copied by hand, a node's key). Accounts are
+  compared by address, without a password.
 - **One password for the whole wallet** (the wallet password), through a master key:
   `accounts/wallet.key` (mode 0600) holds a random 32-byte master key sealed under the wallet
   password: Argon2id (time 3, memory 256 MiB, parallelism 4, **random 16-byte salt**) →
@@ -374,7 +380,9 @@ the wallet password**, and a change of the wallet password does not touch the ba
 made: they keep opening with the old password.
 
 **Content** (the plaintext, JSON): `{"format": "credits-wallet backup", "version": 1, "created":
-UTC time, "wallet_key", "accounts": [{"name", "address", "key_file", "tokens", "contracts"}]}`.
+UTC time, "wallet_key", "accounts": [{"name", "address", "key_file", "tokens", "contracts"}]}`, and
+`"network": "testnet"` for the accounts of the test networks. A backup is restored only on its own side
+(mainnet, or test networks); without `network` it is mainnet's.
 `wallet_key` is `accounts/wallet.key` byte for byte (base64); `key_file` is the
 account's key file byte for byte (base64 in the JSON), `tokens` and `contracts` its local lists
 (`tokens/<address>.json`, `contracts/<address>.json`, public data), absent when it has none; the
@@ -466,6 +474,11 @@ whole, never over an account), then its lists merged (an entry already there is 
   - a **test or private network** is declared in the configuration (`network = testnet` or
     `network = private`, per node profile) and shown in another colour with a lighter confirmation;
     a `--node` address that no profile declares counts as mainnet;
+  - a profile **`testnet` is built in**, used unless the configuration has one of that name: the
+    community's test network on this machine (`127.0.0.1:9090`, diag `127.0.0.1:9401`), with
+    `require_network_uuid` on and no node's key. `[N]` in the TUI offers it with the configuration's
+    profiles, for that run only. Changing locks the wallet and starts the interface again from
+    nothing, so that no answer of the first network can reach a screen of the second;
   - the confirmation on mainnet is typing `send` (TUI and commands) and, for the commands, the
     password; on a test network Enter (TUI) or `y` and the password (commands). The TUI asked the
     password once, when the account was unlocked (6, "Unlock"); a plain node's key (4.4) asks none;

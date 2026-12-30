@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -25,14 +24,23 @@ import (
 
 // Run starts the interface and returns when the user quits. found is a node's key in the current
 // folder, offered on the first screen (nil: none). The unlocked key is zeroed on the way out.
-func Run(w *wallet.Wallet, dataDir string, found *wallet.FoundNodeKey) error {
+//
+// open opens the wallet on another profile, chosen with [N]. The interface then starts again from
+// nothing, locked: whatever was still being read on the first network ends with its program.
+func Run(w *wallet.Wallet, found *wallet.FoundNodeKey, open func(config.Profile) (*wallet.Wallet, error)) error {
 	m := newModel(w)
 	if found != nil {
 		m.screen = newFoundKeyScreen(found)
 	}
-	defer m.lockSession("", "")
-	_, err := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion()).Run()
-	return err
+	for {
+		m.openProfile = open
+		_, err := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion()).Run()
+		m.lockSession("", "")
+		if err != nil || m.next == nil {
+			return err
+		}
+		m = m.onNext()
+	}
 }
 
 type screen interface {
@@ -74,7 +82,10 @@ type model struct {
 	tokErr   map[string]error
 
 	screen screen // nil: the main screen
-	flash  string // a one-line message on the main screen
+
+	openProfile func(config.Profile) (*wallet.Wallet, error) // nil: the network cannot be chosen
+	next        *wallet.Wallet                               // chosen with [N]: the interface starts again on it
+	flash       string                                       // a one-line message on the main screen
 
 	nodeWarned       bool // the node key's warning was shown (once)
 	migrationOffered bool // the migration was offered at start (once)
@@ -82,7 +93,7 @@ type model struct {
 }
 
 func newModel(w *wallet.Wallet) *model {
-	return &model{lock: &lockScreen{}, now: time.Now, lockAfter: w.Config.LockAfter(), flash: strings.Join(config.PermissionWarnings(filepath.Dir(w.Store.Dir)), "; "), w: w, width: 80, height: 24, balances: map[string]node.Balance{}, balErr: map[string]error{},
+	return &model{lock: &lockScreen{}, now: time.Now, lockAfter: w.Config.LockAfter(), flash: strings.Join(config.PermissionWarnings(w.Home, w.Profile.Network), "; "), w: w, width: 80, height: 24, balances: map[string]node.Balance{}, balErr: map[string]error{},
 		recent: map[string][]history.Entry{}, total: map[string]int{}, tokens: map[string]*wallet.TokenList{}, tokErr: map[string]error{}}
 }
 
@@ -361,6 +372,8 @@ func (m *model) updateMain(msg tea.Msg) tea.Cmd {
 			if f := m.current(); f != nil {
 				m.flash = copyOwnAddress(f.Public)
 			}
+		case "N":
+			m.chooseNetwork()
 		case "S":
 			m.screen = &statusScreen{}
 			return m.loadStatus(true)
@@ -700,6 +713,7 @@ var helpText = [][2]string{
 	{"n / i", "new account / import a key, a 24-word phrase or a keys JSON"},
 	{"b", "backup: export every account to one .dat file (backup password), or import one; the node's key and config.toml are never in it"},
 	{"g", "a node's wallet whose node has no key yet: make the node's key (24 words; the account \"node\", in clear in the node's folder)"},
+	{"N", "choose the network: mainnet, or a test network, which has accounts of its own"},
 	{"S", "node status"},
 	{"r", "refresh"},
 	{"q", "quit"},

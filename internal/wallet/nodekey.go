@@ -392,7 +392,13 @@ func (w *Wallet) LoadAccount(name string) (*keys.File, error) {
 		}
 		return f, nil
 	}
-	return w.Store.Load(name)
+	f, err := w.Store.Load(name)
+	if errors.Is(err, keys.ErrNotFound) && w.Home != "" {
+		if other, group := w.apart(); other.Exists(name) {
+			err = fmt.Errorf("%w: it is a %s account, and the wallet is on %s: each has its own", err, group, networkGroup(w.Profile.Network))
+		}
+	}
+	return f, err
 }
 
 // HasAccount tells whether an account of that name exists (the node's key included).
