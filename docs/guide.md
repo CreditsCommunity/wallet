@@ -489,7 +489,8 @@ a key that is on the other, and a backup goes back only to the side it was made 
 network are worth nothing.
 
 If you used a test network with an earlier release, its accounts are in the mainnet folder and do
-not appear on test networks: make a new account for tests.
+not appear on test networks: make a new account for tests, and never put CS on the old ones on
+mainnet, because what they signed there could be repeated.
 
 ### The network check
 

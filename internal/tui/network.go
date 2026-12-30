@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -49,6 +50,10 @@ func (s *networkScreen) update(m *model, msg tea.Msg) tea.Cmd {
 		p := s.rows[s.sel]
 		if p.Name == m.w.Profile.Name {
 			return m.back()
+		}
+		if m.working > 0 { // its end, dropped with the program, would leave keys in memory
+			s.err = errors.New("work started before is still ending: try again in a moment")
+			return nil
 		}
 		w, err := m.openProfile(p)
 		if err != nil {

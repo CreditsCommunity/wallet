@@ -53,6 +53,7 @@ func TestAccountsApart(t *testing.T) {
 	}
 	_, err = main.CreateAccount("try", testKey, []byte("main-pw"))
 	refused(err, `already the testnet account "try"`)
+	refused(err, test.Store.FilePath("try")) // the way out
 
 	if files, _, _ := main.Accounts(); len(files) != 1 || files[0].Name != "savings" {
 		t.Errorf("mainnet: %+v", files)
@@ -91,6 +92,17 @@ func TestAccountsApart(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// test accounts that cannot be read do not hold up mainnet
+	if err := os.Rename(test.Store.Dir, test.Store.Dir+".off"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(test.Store.Dir, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := main.CheckKeyApart(apartKey(t).Public().(ed25519.PublicKey)); err != nil {
+		t.Errorf("mainnet held up: %v", err)
+	}
+
 	// a file with the 24 words goes in neither folder
 	if _, err := test.CheckRecoveryPath(filepath.Join(home, "words.txt")); err == nil {
 		t.Error("the recovery file may go in the wallet's folder")
@@ -122,6 +134,26 @@ func TestNodeKeysApart(t *testing.T) {
 		if err := on(profile(c.key), c.here).CheckKeyApart(pub); (err == nil) != c.good {
 			t.Errorf("a node's key of %s on %s: %v", c.key, c.here, err)
 		}
+	}
+	// a node's key does not sign on mainnet when a test network's profile has it, and no account's
+	// key goes in the folder of a node of the other side
+	main := on(profile(config.Private), config.Mainnet)
+	nk, err := ResolveNodeKey(config.Profile{Network: config.Mainnet}, "", file, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	main.NodeKey = nk
+	if _, err := main.start(context.Background(), main.NodeAccountName(), KindTransfer); err == nil || !strings.Contains(err.Error(), "take that node_key out") {
+		t.Errorf("a test network's node key signs on mainnet: %v", err)
+	}
+	if err := main.CheckNodeFolderApart(dir); err == nil {
+		t.Error("a mainnet account's key goes in a test network's node")
+	}
+	if err := on(profile(config.Mainnet), config.Testnet).CheckNodeFolderApart(dir); err == nil {
+		t.Error("a test account's key goes in mainnet's node")
+	}
+	if err := on(profile(config.Mainnet), config.Mainnet).CheckNodeFolderApart(dir); err != nil {
+		t.Error(err)
 	}
 	t.Setenv(NodeKeyEnv, file)
 	if err := on(config.Default(), config.Testnet).CheckKeyApart(pub); err == nil {

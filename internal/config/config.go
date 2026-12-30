@@ -342,6 +342,9 @@ func (c *Config) Resolve(profile, addressOverride string) (Profile, error) {
 	out.NetworkUUID = ""
 	out.BridgeFile = ""
 	out.RequireNetworkUUID = false
+	if !p.Network.IsMainnet() {
+		out.NodeKey = NodeKeyOff // a test network's node's key is not for mainnet
+	}
 	for _, n := range c.ProfileNames() {
 		if c.Nodes[n].Address == addressOverride {
 			o := *c.Nodes[n]

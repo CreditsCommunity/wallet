@@ -79,7 +79,13 @@ ci/release/build.sh      the reproducible release archives
   profiles name (`node_key`, `$CREDITS_WALLET_NODE_KEY`). On a test network a mainnet key that cannot
   be read refuses the operation. `$CREDITS_WALLET_NODE_KEY` counts for mainnet only: the profile of a
   test network names its node's key with `node_key` (and, when the variable names the same file, runs
-  with `CREDITS_WALLET_NODE_KEY=off`).
+  with `CREDITS_WALLET_NODE_KEY=off`). On mainnet a node's key is compared before every send, test
+  keys that cannot be read hold nothing up, and the refusal names the file to move for a key that
+  holds CS. A node's key of a test profile is not used with a `--node` that counts as mainnet, and an
+  account's key is not exported to the folder of a node of the other side.
+  **Limit**: only what is on this computer now is compared, not what signed before: a key removed
+  from the test side, a node's key given only with `--node-key`, or a profile whose `network` was
+  changed are not recognised.
 - **One password for the whole wallet** (the wallet password), through a master key:
   `accounts/wallet.key` (mode 0600) holds a random 32-byte master key sealed under the wallet
   password: Argon2id (time 3, memory 256 MiB, parallelism 4, **random 16-byte salt**) →
