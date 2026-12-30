@@ -113,7 +113,7 @@ func (a *app) sendBridge(ctx context.Context, plan *wallet.SendPlan, yes bool, w
 	}
 	fmt.Fprintln(a.out, op.Describe())
 	if op.Kind == wallet.KindBridgeWithdraw {
-		fmt.Fprintf(a.out, "claim it on Polygon: %s\n", plan.Bridge.ClaimPage)
+		fmt.Fprintf(a.out, "if the USDC do not arrive, claim them on Polygon: %s\n", plan.Bridge.ClaimPage)
 	}
 	return nil
 }
@@ -175,7 +175,7 @@ func (a *app) bridgeStatus(ctx context.Context, account string) error {
 			Net   string    `json:"csusdc_net"`
 			Price string    `json:"max_price"`
 			At    time.Time `json:"at"`
-			Done  bool      `json:"bought"` // the CS can be collected, Token has not settled it yet
+			Done  bool      `json:"bought"` // the relayers send the CS, Token has not settled it yet
 		}
 		offers, buys, rows := []offer{}, []buy{}, []bridgeRow{}
 		for _, x := range v.Book.Asks {
@@ -221,7 +221,7 @@ func (a *app) bridgeStatus(ctx context.Context, account string) error {
 	for _, x := range v.Buys {
 		how := "waiting for the relayers"
 		if v.Bought[x.ID] {
-			how = "bought, the CS can be collected"
+			how = "bought, the relayers send the CS in a minute or two"
 		}
 		fmt.Fprintf(o, "buy %d: %s csUSDC, %s, since %s\n", x.ID, x.Amount, how, x.At.UTC().Format("2006-01-02 15:04 MST"))
 	}
@@ -253,7 +253,7 @@ func printBridgePlan(e io.Writer, p *wallet.SendPlan) {
 	case wallet.KindBridgeWithdraw:
 		fmt.Fprintf(e, "  Spend    %s csUSDC\n", b.Spend)
 		fmt.Fprintf(e, "  Bridge   fee %s csUSDC\n", b.Fee)
-		fmt.Fprintf(e, "  Receive  %s USDC, to claim on Polygon\n", b.Net)
+		fmt.Fprintf(e, "  Receive  %s USDC on Polygon, sent by the relayers\n", b.Net)
 		fmt.Fprintf(e, "  To       %s  (nobody can bring it back from a wrong address)\n", bridge.ShowEVM(b.To))
 	}
 	for _, n := range p.BridgeNotes() {

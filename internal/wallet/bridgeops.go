@@ -265,7 +265,7 @@ func (o *BridgeOp) Describe() string {
 		case KindBridgeCancel:
 			return fmt.Sprintf("offer %d is closed: the CS not sold are back in the account", o.ID)
 		case KindBridgeBuy:
-			return fmt.Sprintf("buy %d is registered, %s csUSDC after the fee: the relayers carry it out in some minutes, then the CS can be collected", o.ID, o.Net)
+			return fmt.Sprintf("buy %d is registered, %s csUSDC after the fee: the relayers carry it out in some minutes, then send the CS to the account", o.ID, o.Net)
 		case KindBridgeCollect:
 			return fmt.Sprintf("collected %s CS", o.CS)
 		case KindBridgeWithdraw:
@@ -415,7 +415,7 @@ type BuyStage int
 
 const (
 	BuyWaiting  BuyStage = iota // for the relayers
-	BuyApplied                  // the CS can be collected, the rest is on its way back
+	BuyApplied                  // the relayers send the CS, the rest is on its way back
 	BuyFinished                 // Token has settled it
 )
 

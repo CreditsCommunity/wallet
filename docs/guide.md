@@ -623,8 +623,8 @@ The bridge links CREDITS and Polygon. On CREDITS it uses **csUSDC**, a token tha
 kept in the bridge's vault on Polygon. With the wallet you can sell CS for csUSDC, buy CS with
 csUSDC, and move csUSDC to Polygon as USDC. csUSDC reach your account when you sell CS, or with a
 deposit of USDC on Polygon, which is made with a Polygon wallet and not with this one. A deposit
-also turns a small part of itself into CS: this is why there may be CS to collect that you did not
-buy.
+also turns a small part of itself into CS, which the relayers send to your account: this is why you
+may receive CS that you did not buy.
 
 `x` on the main screen opens the bridge for the selected account: the day's prices, the lowest
 offers, your offers, the buys in progress and the last operation (`h` shows them all). Only the
@@ -635,7 +635,7 @@ actions that the bridge accepts at that moment are shown.
 | `s` | `bridge sell main 1000 0.0105` | offers 1000 CS at 0.0105 csUSDC for one CS |
 | `x` | `bridge cancel main 12` | takes offer 12 back |
 | `b` | `bridge buy main 20 --max-price 0.011` | spends 20 csUSDC on the cheapest offers |
-| `c` | `bridge collect main` | receives the CS bought |
+| `c` | `bridge collect main` | receives the CS bought now, without waiting for the relayers |
 | `w` | `bridge withdraw main 50 0x…` | moves 50 csUSDC to an address on Polygon |
 | `r` | `bridge status main` | reads the bridge again (free) |
 
@@ -645,17 +645,18 @@ actions that the bridge accepts at that moment are shown.
 - **Buy.** At least 1 csUSDC, and enough for 1 CS when you have none to collect. What you type
   includes the bridge's fee, which is paid **even if nothing is bought**. Without a highest price of
   your own the limit is today's highest price; `any` means no limit. The relayers carry the buy out,
-  usually in some minutes. Then the CS wait for you to collect them, and the csUSDC not spent come
-  back. If the offers get worse after the review, the wallet sends nothing and asks you to review
-  the buy again.
-- **Collect.** CS that you do not collect are sent to you by the relayers after about 30 days,
-  sooner when many are waiting.
+  usually in some minutes. Then they send you the CS, and the csUSDC not spent come back. If the
+  offers get worse after the review, the wallet sends nothing and asks you to review the buy again.
+- **Collect.** You do not need to: the relayers send you 0.1 CS or more by themselves, usually in a
+  minute or two, and pay for it. Less than 0.1 CS arrives after about 30 days. `c` is there for when
+  you do not want to wait, or when the CS do not arrive; you then pay the network fee.
 - **Move to Polygon.** At least 5 csUSDC at launch. Use the address of **your own wallet**, never an
   exchange's deposit address, and check it whole: the csUSDC are destroyed at once, the address
-  cannot be changed later, and an exchange may not credit a payment that comes from a contract. Then
-  collect the USDC on the page that the wallet shows, with any Polygon wallet and some POL for the
-  gas: they always go to the address you gave. Large withdrawals, or many on the same day, can wait
-  24 hours or longer.
+  cannot be changed later, and an exchange may not credit a payment that comes from a contract. The
+  relayers then send the USDC to that address, usually in a minute or two, and you need no POL.
+  Large withdrawals, or many on the same day, can wait 24 hours or longer. If the USDC do not
+  arrive, claim them on the page that the wallet shows, with any Polygon wallet and some POL for the
+  gas: they always go to the address you gave.
 
 **What it costs.** The bridge's fee is in csUSDC and the review shows it before you sign. At launch
 it is 0.1 % of a buy and 0.5 % of a move to Polygon, at least 0.05 csUSDC each time; votes can

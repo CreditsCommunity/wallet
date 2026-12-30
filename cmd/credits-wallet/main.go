@@ -117,9 +117,9 @@ usage: credits-wallet [global flags] [command] [arguments]
   bridge buy <account> <csUSDC> [--max-price P|any]
                                         buy CS from the cheapest offers, up to P (today's highest
                                         price without it); the rest comes back, the fee does not
-  bridge collect <account>              receive the CS bought
+  bridge collect <account>              receive the CS bought now, without waiting for the relayers
   bridge withdraw <account> <csUSDC> <0x address>
-                                        move csUSDC to USDC on Polygon, claimed there
+                                        move csUSDC to USDC on Polygon
   wallet                                the wallet password: set, accounts with an old password
   wallet migrate                        move the accounts that still have a password each under
                                         the wallet password (chosen now when there is none: it

@@ -267,7 +267,7 @@ func TestBridgeFlow(t *testing.T) {
 	f.sees("✓ withdrawal 0 is registered", "https://claim.example")
 	f.key("enter")
 	f.key("h")
-	f.sees("offer 2 is closed", "withdrawal 0 is registered", "Withdrawals are collected at https://claim.example")
+	f.sees("offer 2 is closed", "withdrawal 0 is registered", "Claim them at https://claim.example")
 	f.key("esc")
 
 	// paused between the review and the signature: nothing is sent

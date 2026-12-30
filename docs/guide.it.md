@@ -645,8 +645,8 @@ Il bridge collega CREDITS e Polygon. Su CREDITS usa i **csUSDC**, un token che r
 custoditi nel vault del bridge su Polygon. Con il wallet puoi vendere CS in cambio di csUSDC,
 comprare CS con i csUSDC e spostare i csUSDC su Polygon come USDC. I csUSDC arrivano sul tuo account
 quando vendi CS, oppure con un deposito di USDC su Polygon, che si fa con un wallet Polygon e non
-con questo. Un deposito converte anche una sua piccola parte in CS: per questo puoi trovare CS da
-ritirare che non hai comprato.
+con questo. Un deposito converte anche una sua piccola parte in CS, che i relayer inviano al tuo
+account: per questo puoi ricevere CS che non hai comprato.
 
 `x` nella schermata principale apre il bridge per l'account selezionato: i prezzi del giorno, le
 offerte più basse, le tue offerte, gli acquisti in corso e l'ultima operazione (`h` le mostra
@@ -657,7 +657,7 @@ tutte). Compaiono solo le azioni che il bridge accetta in quel momento.
 | `s` | `bridge sell main 1000 0.0105` | offre 1000 CS a 0.0105 csUSDC per un CS |
 | `x` | `bridge cancel main 12` | ritira l'offerta 12 |
 | `b` | `bridge buy main 20 --max-price 0.011` | spende 20 csUSDC sulle offerte più basse |
-| `c` | `bridge collect main` | riceve i CS comprati |
+| `c` | `bridge collect main` | riceve subito i CS comprati, senza aspettare i relayer |
 | `w` | `bridge withdraw main 50 0x…` | sposta 50 csUSDC a un indirizzo su Polygon |
 | `r` | `bridge status main` | legge di nuovo il bridge (gratis) |
 
@@ -667,17 +667,19 @@ tutte). Compaiono solo le azioni che il bridge accetta in quel momento.
 - **Comprare.** Almeno 1 csUSDC, e abbastanza per 1 CS se non ne hai da ritirare. L'importo che
   scrivi comprende la commissione del bridge, che si paga **anche se non viene comprato nulla**.
   Senza un tuo prezzo massimo il limite è il prezzo più alto di oggi; `any` significa nessun limite.
-  I relayer eseguono l'acquisto, di solito in qualche minuto. Poi i CS aspettano che tu li ritiri, e
-  i csUSDC non spesi tornano indietro. Se le offerte peggiorano dopo il riepilogo, il wallet non
+  I relayer eseguono l'acquisto, di solito in qualche minuto. Poi ti inviano i CS, e i csUSDC non
+  spesi tornano indietro. Se le offerte peggiorano dopo il riepilogo, il wallet non
   invia nulla e ti chiede di rivedere l'acquisto.
-- **Ritirare.** I CS che non ritiri ti vengono inviati dai relayer dopo circa 30 giorni, prima se
-  quelli in attesa sono molti.
+- **Ritirare.** Non è necessario: da 0,1 CS in su i relayer te li inviano da soli, di solito in un
+  minuto o due, e pagano loro. Meno di 0,1 CS arrivano dopo circa 30 giorni. `c` serve se non vuoi
+  aspettare o se i CS non arrivano; in quel caso la commissione di rete la paghi tu.
 - **Spostare su Polygon.** Almeno 5 csUSDC al lancio. Usa l'indirizzo del **tuo wallet**, mai
   l'indirizzo di deposito di un exchange, e controllalo per intero: i csUSDC vengono distrutti
   subito, l'indirizzo non si può più cambiare e un exchange potrebbe non accreditare un pagamento che
-  arriva da un contratto. Poi ritira gli USDC sulla pagina che il wallet ti mostra, con un qualsiasi
-  wallet Polygon e un po' di POL per il gas: vanno sempre all'indirizzo che hai indicato. I prelievi
-  grandi, o molti nello stesso giorno, possono aspettare 24 ore o più.
+  arriva da un contratto. Poi i relayer inviano gli USDC a quell'indirizzo, di solito in un minuto o
+  due, e non ti servono POL. I prelievi grandi, o molti nello stesso giorno, possono aspettare 24 ore
+  o più. Se gli USDC non arrivano, ritirali sulla pagina che il wallet ti mostra, con un qualsiasi
+  wallet Polygon e un po' di POL per il gas: vanno sempre all'indirizzo che hai indicato.
 
 **Quanto costa.** La commissione del bridge è in csUSDC e il riepilogo la mostra prima della firma.
 Al lancio è lo 0,1 % di un acquisto e lo 0,5 % di uno spostamento su Polygon, almeno 0,05 csUSDC
