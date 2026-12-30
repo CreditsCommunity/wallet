@@ -48,6 +48,14 @@ func TestChooseNetwork(t *testing.T) {
 		t.Fatalf("a profile that does not open:\n%s", m.View())
 	}
 	fail = false
+	m.working = 1
+	if press(m, tea.KeyEnter); m.next != nil || m.unlocked == nil || !strings.Contains(m.View(), "still ending") {
+		t.Fatalf("the network changed with work under way:\n%s", m.View())
+	}
+	m.Update(migratedMsg{epoch: m.epoch - 1}) // it ends, for a wallet locked since
+	if m.working != 0 {
+		t.Fatal("the work's end was not counted")
+	}
 	u, s := m.unlocked, m.session
 	cmd := press(m, tea.KeyEnter)
 	if cmd == nil || m.next == nil {

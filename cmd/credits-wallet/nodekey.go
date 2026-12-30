@@ -207,6 +207,9 @@ func (a *app) exportNodeFormat(name, out string, replace, yes bool) error {
 	if err != nil {
 		return err
 	}
+	if err := a.w.CheckNodeFolderApart(real); err != nil {
+		return err
+	}
 	current := ""
 	if replace {
 		if k, err := keys.ReadNodeKey(filepath.Join(real, keys.NodePrivateFile)); err == nil {

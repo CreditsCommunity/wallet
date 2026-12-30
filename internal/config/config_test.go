@@ -57,6 +57,14 @@ network = "private"
 	if p, _ := c.Resolve("lab", "192.168.1.1:9090"); p.Network != Mainnet || p.Address != "192.168.1.1:9090" {
 		t.Errorf("unknown address: %+v", p)
 	}
+	// and without the key of the test network's node; mainnet's stays
+	c.Nodes["lab"].NodeKey, c.Nodes["local"].NodeKey = "/lab", "/local"
+	if p, _ := c.Resolve("lab", "192.168.1.1:9090"); p.NodeKey != NodeKeyOff {
+		t.Errorf("a test network's node key on mainnet: %+v", p)
+	}
+	if p, _ := c.Resolve("local", "192.168.1.1:9090"); p.NodeKey != "/local" {
+		t.Errorf("mainnet's node key: %+v", p)
+	}
 	// --node to the address of a declared profile takes that profile's network
 	if p, _ := c.Resolve("local", "10.0.0.6:9090"); p.Network != Private || p.Name != "priv" {
 		t.Errorf("declared address: %+v", p)

@@ -63,6 +63,7 @@ type model struct {
 	unlocked  *wallet.Unlocked
 	session   *wallet.Session // the wallet opened with its password (nil: closed)
 	epoch     int             // counts the wallet's openings and closings: work started before is stale
+	working   int             // work under way that brings keys back (stale): the network does not change meanwhile
 	lock      *lockScreen
 	lockAfter time.Duration    // inactivity before the session locks (0: never)
 	lastInput time.Time        // the last key press or click

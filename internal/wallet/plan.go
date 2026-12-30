@@ -197,7 +197,7 @@ func (w *Wallet) start(ctx context.Context, account string, kind Kind) (*SendPla
 	if err != nil {
 		return nil, err
 	}
-	if !w.Profile.Network.IsMainnet() { // a key file copied by hand, or a node's key
+	if !w.Profile.Network.IsMainnet() || f.IsNodeKey() { // a key file copied by hand, or a node's key
 		if err := w.CheckKeyApart(from); err != nil {
 			return nil, err
 		}

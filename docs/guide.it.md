@@ -508,7 +508,8 @@ una parte una chiave che è già dall'altra, e un backup torna solo dalla parte 
 CS di una rete di test non valgono nulla.
 
 Se usavi una rete di test con una versione precedente, i suoi account sono nella cartella di mainnet
-e non compaiono sulle reti di test: crea un nuovo account per i test.
+e non compaiono sulle reti di test: crea un nuovo account per i test, e non mettere mai CS di mainnet
+su quelli vecchi, perché ciò che hanno firmato in passato potrebbe essere ripetuto.
 
 ### Il controllo della rete
 
