@@ -65,7 +65,7 @@ const NodeKeyEnv = "CREDITS_WALLET_NODE_KEY"
 // guessed from the current folder (a folder someone else controls could hold a planted key pair):
 // flag (--node-key: a file or a node's folder; relative to the current folder), else the profile's
 // node_key (relative to the configuration file's folder), else $CREDITS_WALLET_NODE_KEY (an
-// absolute path). nil when the wallet is not a node's wallet (none of them, or "off").
+// absolute path; for mainnet only, a test network's profile names its key). nil when the wallet is not a node's wallet (none of them, or "off").
 func ResolveNodeKey(p config.Profile, configPath, flag, cwd string) (*NodeKey, error) {
 	value, base, source := flag, cwd, "--node-key"
 	switch {
@@ -75,7 +75,7 @@ func ResolveNodeKey(p config.Profile, configPath, flag, cwd string) (*NodeKey, e
 		if configPath != "" {
 			base = filepath.Dir(configPath)
 		}
-	case os.Getenv(NodeKeyEnv) != "":
+	case os.Getenv(NodeKeyEnv) != "" && p.Network.IsMainnet():
 		value, source = os.Getenv(NodeKeyEnv), "$"+NodeKeyEnv
 		if !filepath.IsAbs(ExpandHome(value)) {
 			return nil, fmt.Errorf("%s=%s: give an absolute path", NodeKeyEnv, value)

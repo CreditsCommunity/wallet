@@ -81,9 +81,57 @@ func TestAccountsApart(t *testing.T) {
 	_, err = test.start(context.Background(), "savings", KindTransfer)
 	refused(err, "can be repeated on mainnet")
 
+	// a mainnet key file that cannot be read: no key can be told apart on a test network
+	bad := filepath.Join(main.Store.Dir, "damaged.json")
+	if err := os.WriteFile(bad, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	refused(test.CheckKeyApart(apartKey(t).Public().(ed25519.PublicKey)), "could not be compared")
+	if err := os.Remove(bad); err != nil {
+		t.Fatal(err)
+	}
+
 	// a file with the 24 words goes in neither folder
 	if _, err := test.CheckRecoveryPath(filepath.Join(home, "words.txt")); err == nil {
 		t.Error("the recovery file may go in the wallet's folder")
+	}
+}
+
+// The key of a node that a profile of mainnet uses is refused on a test network, and the other way
+// round; the environment's key (the node's Docker image) is mainnet's only.
+func TestNodeKeysApart(t *testing.T) {
+	home, dir := t.TempDir(), nodeDir(t)
+	key := apartKey(t)
+	if err := WriteNodeKey(dir, key); err != nil {
+		t.Fatal(err)
+	}
+	pub, file := key.Public().(ed25519.PublicKey), filepath.Join(dir, "NodePrivate.txt")
+	on := func(cfg *config.Config, n config.Network) *Wallet {
+		w := onNetwork(home, n)
+		w.Config = cfg
+		return w
+	}
+	profile := func(n config.Network) *config.Config {
+		return &config.Config{Node: "n", Nodes: map[string]*config.Profile{"n": {Name: "n", Address: "127.0.0.1:1", Network: n, NodeKey: file}}}
+	}
+	t.Setenv(NodeKeyEnv, "")
+	for _, c := range []struct {
+		key, here config.Network
+		good      bool
+	}{{config.Mainnet, config.Testnet, false}, {config.Private, config.Mainnet, false}, {config.Mainnet, config.Mainnet, true}, {config.Private, config.Testnet, true}} {
+		if err := on(profile(c.key), c.here).CheckKeyApart(pub); (err == nil) != c.good {
+			t.Errorf("a node's key of %s on %s: %v", c.key, c.here, err)
+		}
+	}
+	t.Setenv(NodeKeyEnv, file)
+	if err := on(config.Default(), config.Testnet).CheckKeyApart(pub); err == nil {
+		t.Error("the environment's node key is taken on a test network")
+	}
+	if nk, err := ResolveNodeKey(config.Profile{Network: config.Private}, "", "", ""); nk != nil || err != nil {
+		t.Errorf("the environment's node key used by a private profile: %+v %v", nk, err)
+	}
+	if nk, err := ResolveNodeKey(config.Profile{Network: config.Mainnet}, "", "", ""); nk == nil || err != nil {
+		t.Errorf("the environment's node key on mainnet: %v", err)
 	}
 }
 

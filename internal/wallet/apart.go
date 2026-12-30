@@ -2,7 +2,9 @@ package wallet
 
 import (
 	"crypto/ed25519"
+	"errors"
 	"fmt"
+	"os"
 
 	"github.com/CreditsCommunity/wallet/internal/config"
 	"github.com/CreditsCommunity/wallet/internal/keys"
@@ -25,14 +27,16 @@ func (w *Wallet) apart() (keys.Store, string) {
 	return keys.Store{Dir: config.AccountsDir(config.NetworkDir(w.Home, other))}, networkGroup(other)
 }
 
-// CheckKeyApart refuses a key that is already an account of the other group: a signed transaction
-// names no network, so one signed on a test network can be sent again on mainnet.
+// CheckKeyApart refuses a key that is already an account of the other group, or the key of a node
+// its profiles name: a signed transaction names no network, so one signed on a test network can be
+// sent again on mainnet. On a test network, a mainnet key that cannot be read refuses every key;
+// a damaged test key does not hold up mainnet.
 func (w *Wallet) CheckKeyApart(pub ed25519.PublicKey) error {
 	if w.Home == "" {
 		return nil
 	}
 	store, group := w.apart()
-	files, _, err := store.List()
+	files, problems, err := store.List()
 	if err != nil {
 		return fmt.Errorf("the %s accounts could not be compared: %w", group, err)
 	}
@@ -42,7 +46,46 @@ func (w *Wallet) CheckKeyApart(pub ed25519.PublicKey) error {
 			return fmt.Errorf("this key is already the %s account %q: refused, a transaction signed on a test network can be repeated on mainnet; use a new account", group, f.Name)
 		}
 	}
+	nodeKeys, unread := w.apartNodeKeys()
+	if path, ok := nodeKeys[address]; ok {
+		return fmt.Errorf("this key is the %s node's (%s): refused, a transaction signed on a test network can be repeated on mainnet; use a new account", group, path)
+	}
+	if problems = append(problems, unread...); len(problems) > 0 && !w.Profile.Network.IsMainnet() {
+		return fmt.Errorf("the key could not be compared with every %s key: refused: %w", group, errors.Join(problems...))
+	}
 	return nil
+}
+
+// apartNodeKeys are the addresses of the node's keys that the other group's profiles use, with
+// their files, and why others could not be read. A node without a key yet has none.
+func (w *Wallet) apartNodeKeys() (map[string]string, []error) {
+	out := map[string]string{}
+	if w.Config == nil {
+		return out, nil
+	}
+	var problems []error
+	for _, p := range w.Config.Choices() {
+		if p.Network.IsMainnet() == w.Profile.Network.IsMainnet() {
+			continue
+		}
+		nk, err := ResolveNodeKey(p, w.Config.Path, "", "")
+		if err != nil {
+			problems = append(problems, err)
+		}
+		if err != nil || nk == nil {
+			continue
+		}
+		if _, err := os.Lstat(nk.Private); errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		address, _, _, err := NodeKeyFileInfo(nk.Private)
+		if err != nil {
+			problems = append(problems, err)
+			continue
+		}
+		out[address] = nk.Private
+	}
+	return out, problems
 }
 
 // checkBackupNetwork refuses a backup made on the other group. One that does not say (made before

@@ -58,7 +58,7 @@ type Profile struct {
 	RequireNetworkUUID bool `toml:"require_network_uuid"`
 	// NodeKey makes the wallet the node's wallet: the node's own key file (NodePrivate.txt, a
 	// path relative to the configuration file's folder), used in place as the account "node".
-	// Unset: $CREDITS_WALLET_NODE_KEY if set; "off": never. Never guessed from the current folder.
+	// Unset: $CREDITS_WALLET_NODE_KEY if set, on mainnet; "off": never. Never guessed from the current folder.
 	NodeKey string `toml:"node_key"`
 }
 

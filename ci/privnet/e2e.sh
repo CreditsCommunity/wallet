@@ -199,7 +199,6 @@ diag = "127.0.0.1:9401"
 address = "127.0.0.1:9090"
 network = "mainnet"
 diag = "127.0.0.1:9401"
-node_key = "$LAST/NodePrivate.txt"
 [nodes.n2]
 address = "127.0.0.1:9102"
 network = "private"
@@ -278,7 +277,15 @@ expect "sent 100,000 CS to $ALICE" send master "$ALICE" 100000 --yes
 expect "sent 100 CS to $BOB" send master "$BOB" 100 --yes
 expect "sent 12.5 CS to $BOB" send alice "$BOB" 12.5 --data "e2e invoice 42 — paid" --yes
 refused send bob "$ALICE" 1000 --yes
-if [ -n "$uuid" ]; then refused send node "$BOB" 1 --yes --profile n1main; fi   # declared mainnet, the node says otherwise
+# mainnet's accounts are apart: alice is not there, and her key is refused; an account of mainnet
+# cannot send either when the node says that it is on another network
+refused balance alice --profile n1main
+refused account import master "$WORK/master.txt" --profile n1main
+json account new onmain --show-words --profile n1main > /dev/null
+if [ -n "$uuid" ]; then
+    if out=$(w send onmain "$BOB" 1 --yes --profile n1main 2>&1); then echo "$out"; fail "sent as mainnet on a private network"; fi
+    grep -q "the node reports another network" <<< "$out" || fail "refused for another reason: $out"
+fi
 expect "112.5 CS" balance bob
 
 # the node's key as the account "node" (the wallet of the last node): marked, the default, and it

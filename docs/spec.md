@@ -75,7 +75,11 @@ ci/release/build.sh      the reproducible release archives
   data folder itself, and `config.toml` is common. A signed transaction names no network, so a key is
   never on both sides: creating, importing or restoring one that the other side has is refused, and
   so is sending on a test network with one (a file copied by hand, a node's key). Accounts are
-  compared by address, without a password.
+  compared by address, without a password, and also with the node's keys that the other side's
+  profiles name (`node_key`, `$CREDITS_WALLET_NODE_KEY`). On a test network a mainnet key that cannot
+  be read refuses the operation. `$CREDITS_WALLET_NODE_KEY` counts for mainnet only: the profile of a
+  test network names its node's key with `node_key` (and, when the variable names the same file, runs
+  with `CREDITS_WALLET_NODE_KEY=off`).
 - **One password for the whole wallet** (the wallet password), through a master key:
   `accounts/wallet.key` (mode 0600) holds a random 32-byte master key sealed under the wallet
   password: Argon2id (time 3, memory 256 MiB, parallelism 4, **random 16-byte salt**) →
