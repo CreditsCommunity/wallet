@@ -195,6 +195,9 @@ func (s *tokensScreen) view(m *model) string {
 		if l.Note != "" {
 			b.WriteString(stWarn.Render(truncate(l.Note+"; tokens_cache=true on the node lists them all", m.width)) + "\n")
 		}
+		if l.BridgeErr != nil {
+			b.WriteString(stWarn.Render(truncate("the bridge's csUSDC could not be read: "+oneLine(l.BridgeErr.Error()), m.width)) + "\n")
+		}
 		if l.LocalErr != nil {
 			b.WriteString(stWarn.Render(truncate("local token list: "+oneLine(l.LocalErr.Error()), m.width)) + "\n")
 		}
@@ -261,6 +264,9 @@ func tokenDetail(h *wallet.TokenHolding, width int) string {
 		b.WriteString(stBad.Render(truncate("Balance   not read: "+oneLine(h.Err.Error()), width)) + "\n")
 	} else {
 		b.WriteString(truncate(fmt.Sprintf("Balance   %s   Decimals  %s", printable(h.Balance), dec), width) + "\n")
+	}
+	if h.Bridge {
+		b.WriteString(stDim.Render(truncate("the USDC bridge's token ([x] on the main screen)", width)) + "\n")
 	}
 	if h.Origin != "" {
 		b.WriteString(stWarn.Render(truncate("! "+printable(h.Origin), width)) + "\n")

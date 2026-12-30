@@ -197,6 +197,13 @@ func TestBridgeOffersGone(t *testing.T) {
 
 func TestBridgeFlow(t *testing.T) {
 	f := newFlow(t)
+
+	// the csUSDC the node's token cache does not know: on the main screen and among the tokens
+	f.run(f.m.refreshCurrent())
+	f.sees("Tokens csUSDC 500", "1 token")
+	f.key("t")
+	f.sees("csUSDC 500", flowToken, "Decimals 6", "the USDC bridge's token")
+	f.key("esc")
 	f.key("x")
 	f.sees("Bridge open", "500 csUSDC", "0.0095 to 0.012", "400 0.010000", "My offers none")
 

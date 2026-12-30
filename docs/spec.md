@@ -546,6 +546,9 @@ transactions. Running the wallet next to the user's own node is what the design 
      another wallet's call is not in the account's history: such tokens appear only in a token
      cache or once added. `TokenTransfersListGet` (every transfer of the network) is served from the
      same cache as `TokenBalancesGet`, so it adds nothing where the cache is off.
+  Where the network has the USDC bridge (5.7), its **csUSDC comes first**, its balance always read
+  from the Token contract: a relayer's call credits it, so neither a token cache nor the history
+  knows the holder. When it cannot be read the list says so (`bridge_error` in `--json`).
   The **local token list** is `tokens/<address>.json` in the data folder (mode 600, written whole then
   renamed, only a regular file is read; public data only): address, network, how (`added` by
   `token add` or the TUI's `a`, always listed with its balance, 0 included; `sent` by the wallet)

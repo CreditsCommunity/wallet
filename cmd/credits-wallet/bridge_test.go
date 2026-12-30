@@ -138,6 +138,18 @@ func TestBridgeTrade(t *testing.T) {
 		t.Fatalf("%+v", s)
 	}
 
+	// csUSDC received through the bridge: the node's token cache does not know the holder
+	tokens := func() string {
+		out, stderr, code := runWallet2(t, "tokens", "test", "--json")
+		if code != 0 {
+			t.Fatalf("tokens: %d %s%s", code, out, stderr)
+		}
+		return strings.Join(strings.Fields(out), " ")
+	}
+	if out := tokens(); !strings.Contains(out, `"token": "`+bridgeToken+`", "code": "csUSDC"`) || !strings.Contains(out, `"balance": "500", "bridge": true`) || !strings.Contains(out, `"complete": true`) {
+		t.Errorf("csUSDC is not listed: %s", out)
+	}
+
 	// an offer, and its cancel
 	v, _ := r.do(0, "done", "sell", "test", "50", "0.0115")
 	if v.Operation.ID == nil || *v.Operation.ID != 2 || v.Fee != "0.01748" {
