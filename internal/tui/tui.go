@@ -563,6 +563,9 @@ func (m *model) tokenLine(name string, width int) string {
 	if l.Note != "" {
 		where = " (found from history)"
 	}
+	if l.BridgeErr != nil {
+		where += " (csUSDC not read)"
+	}
 	if len(l.Holdings) == 0 {
 		return stDim.Render("Tokens     none" + where)
 	}

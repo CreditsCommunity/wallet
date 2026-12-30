@@ -621,6 +621,9 @@ La cache ha un costo: al primo avvio con la cache attiva, il nodo la ricostruisc
 tra tutti i contratti pubblicati e le loro transazioni, e ci vuole un po'), e poi legge i saldi dei
 token in background dopo ogni chiamata a un token.
 
+**I csUSDC, il token del bridge USDC, compaiono sempre** dove la rete ha il bridge: il wallet ne
+legge il saldo dal contratto, anche quando il nodo non sa che ne hai ricevuti.
+
 **La cache è completa solo se era attiva mentre il nodo leggeva tutti i blocchi.** Un nodo full con
 `tokens_cache=true` fin dall'inizio conosce tutti i possessori, e li conserva anche se più tardi fa
 pruning. Un nodo pruned, o avviato dallo snapshot pubblicato, che attiva la cache più tardi elenca

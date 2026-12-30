@@ -132,13 +132,14 @@ func (a *app) cmdTokens(ctx context.Context, args []string) error {
 		Decimals *int     `json:"decimals,omitempty"`
 		Balance  string   `json:"balance"`
 		Added    bool     `json:"added,omitempty"`
+		Bridge   bool     `json:"bridge,omitempty"`
 		Origin   string   `json:"origin,omitempty"`
 		Warnings []string `json:"warnings,omitempty"`
 		Error    string   `json:"error,omitempty"`
 	}
 	rows := []row{}
 	for _, h := range l.Holdings {
-		r := row{Token: keys.Address(h.Token), Code: h.Code, Name: h.Name, Balance: h.Balance, Added: h.Added, Origin: h.Origin, Warnings: h.Warnings}
+		r := row{Token: keys.Address(h.Token), Code: h.Code, Name: h.Name, Balance: h.Balance, Added: h.Added, Bridge: h.Bridge, Origin: h.Origin, Warnings: h.Warnings}
 		if h.Decimals >= 0 {
 			d := h.Decimals
 			r.Decimals = &d
@@ -150,7 +151,10 @@ func (a *app) cmdTokens(ctx context.Context, args []string) error {
 	}
 	if a.json {
 		out := map[string]any{"address": keys.Address(pub), "tokens": rows, "source": string(l.Source), "source_text": l.Describe,
-			"complete": l.Note == ""}
+			"complete": l.Note == "" && l.BridgeErr == nil}
+		if l.BridgeErr != nil {
+			out["bridge_error"] = l.BridgeErr.Error()
+		}
 		if l.Note != "" {
 			out["note"] = l.Note
 			out["zero_balance"] = l.Zero
@@ -172,8 +176,11 @@ func (a *app) cmdTokens(ctx context.Context, args []string) error {
 	if l.LocalErr != nil {
 		fmt.Fprintf(os.Stderr, "warning: the local token list: %s\n", printable(l.LocalErr.Error()))
 	}
+	if l.BridgeErr != nil {
+		fmt.Fprintf(os.Stderr, "warning: the csUSDC of the USDC bridge could not be read: %s\n", printable(l.BridgeErr.Error()))
+	}
 	if len(rows) == 0 {
-		fmt.Fprintf(a.out, "%s holds no tokens%s\n", keys.Address(pub), map[bool]string{true: " that were found", false: ""}[l.Note != ""])
+		fmt.Fprintf(a.out, "%s holds no tokens%s\n", keys.Address(pub), map[bool]string{true: " that were found", false: ""}[l.Note != "" || l.BridgeErr != nil])
 	}
 	for _, r := range rows {
 		if r.Error != "" {

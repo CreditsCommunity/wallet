@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/CreditsCommunity/wallet/internal/amount"
+	"github.com/CreditsCommunity/wallet/internal/bridge"
 	"github.com/CreditsCommunity/wallet/internal/history"
 	"github.com/CreditsCommunity/wallet/internal/keys"
 	"github.com/CreditsCommunity/wallet/internal/node"
@@ -44,6 +45,7 @@ type TokenHolding struct {
 	Decimals int    // -1: unknown
 	Balance  string // decimal text, as the contract returns it
 	Added    bool   // the user added it to the account's local token list
+	Bridge   bool   // the csUSDC of the network's USDC bridge: the wallet knows its contract
 	// Origin says why a token the user did not choose is listed ("received from ADDRESS: not
 	// added by you"), "" otherwise
 	Origin   string
@@ -80,6 +82,8 @@ type TokenList struct {
 	CacheErr error
 	// LocalErr: the local token list could not be read or written
 	LocalErr error
+	// BridgeErr: the network has the USDC bridge, but the account's csUSDC could not be read
+	BridgeErr error
 }
 
 const (
@@ -161,8 +165,78 @@ func (w *Wallet) meta(ctx context.Context, caller, token ed25519.PublicKey) (tok
 	return m, nil
 }
 
-// Tokens lists the tokens an account holds, each with its full contract address (see above).
+// Tokens lists the tokens an account holds, each with its full contract address (see above). Where
+// the network has the USDC bridge, its csUSDC comes first, always read from its contract: the bridge
+// credits a deposit or a sale through a relayer's call, which tells neither the node's token cache
+// nor the account's history who received it.
 func (w *Wallet) Tokens(ctx context.Context, account ed25519.PublicKey) (*TokenList, error) {
+	type answer struct {
+		h   *TokenHolding
+		err error
+	}
+	bridged := make(chan answer, 1)
+	go func() {
+		h, err := w.bridgeHolding(ctx, account)
+		bridged <- answer{h, err}
+	}()
+	found, err := w.findTokens(ctx, account)
+	b := <-bridged
+	if err != nil {
+		return nil, err
+	}
+	l := *found // it may be the list kept for a minute
+	l.BridgeErr = b.err
+	if b.h == nil {
+		return &l, nil
+	}
+	l.Holdings = nil
+	for _, h := range found.Holdings {
+		if h.Token.Equal(b.h.Token) {
+			b.h.Added = h.Added
+			if h.Code != "" { // as the others are compared: the node's cache cuts the codes
+				b.h.Code, b.h.Name = h.Code, h.Name
+			}
+			continue
+		}
+		l.Holdings = append(l.Holdings, h)
+	}
+	if b.h.Added || !isZero(b.h.Balance) {
+		l.Holdings = append([]TokenHolding{*b.h}, l.Holdings...)
+		finishTokenList(&l)
+		l.Holdings[0].Code = bridgeTokenCode
+	}
+	return &l, nil
+}
+
+const bridgeTokenCode = "csUSDC"
+
+// bridgeHolding is the account's csUSDC, nil on a network without the bridge.
+func (w *Wallet) bridgeHolding(ctx context.Context, account ed25519.PublicKey) (*TokenHolding, error) {
+	if w.Profile.Network.IsMainnet() {
+		if _, err := bridge.AddressesOf(node.MainnetUUID); errors.Is(err, bridge.ErrNotAvailable) {
+			return nil, nil // nothing to ask the node
+		}
+	}
+	b, err := w.Bridge(ctx, account)
+	if errors.Is(err, bridge.ErrNotAvailable) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	balance, err := b.balance(ctx)
+	if err != nil {
+		return nil, err
+	}
+	h := &TokenHolding{Token: b.Token, Code: bridgeTokenCode, Name: bridgeTokenCode, Decimals: 6, Balance: balance.String(), Bridge: true}
+	if m, err := w.meta(ctx, account, b.Token); err == nil {
+		h.Code, h.Name = m.code, m.name
+	}
+	return h, nil
+}
+
+// findTokens is the list without what the wallet knows of the bridge.
+func (w *Wallet) findTokens(ctx context.Context, account ed25519.PublicKey) (*TokenList, error) {
 	l := &TokenList{Account: account}
 	held, err := w.Node.TokenBalances(ctx, account)
 	if err == nil {

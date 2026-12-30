@@ -600,6 +600,9 @@ The cache costs: at its first start with the cache on, the node rebuilds it (it 
 among all deployed contracts and their transactions, which takes a while), and it then reads token
 balances in the background after each token call.
 
+**csUSDC, the token of the USDC bridge, is always listed** where the network has the bridge: the
+wallet reads its balance from the contract, also when the node does not know that you received some.
+
 **The cache is complete only if it was on while the node read every block.** A full node with
 `tokens_cache=true` from the start knows every holder, and keeps them when it prunes later. A
 pruned node, or one started from the published snapshot, that turns the cache on later lists every
