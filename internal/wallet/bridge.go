@@ -5,6 +5,9 @@ import (
 	"crypto/ed25519"
 	"errors"
 	"fmt"
+	"net"
+	"net/netip"
+	"path/filepath"
 	"strconv"
 	"time"
 
@@ -47,7 +50,7 @@ func (w *Wallet) Bridge(ctx context.Context, account ed25519.PublicKey) (*Bridge
 	if !check.Confirmed && w.Profile.Network.IsMainnet() {
 		uuid = node.MainnetUUID
 	}
-	a, err := bridge.AddressesOf(uuid)
+	a, err := w.bridgeAddresses(uuid)
 	if err != nil {
 		return nil, err
 	}
@@ -59,6 +62,47 @@ func (w *Wallet) Bridge(ctx context.Context, account ed25519.PublicKey) (*Bridge
 	return &Bridge{Addresses: a, Account: account, get: func(ctx context.Context, contract ed25519.PublicKey, method string, params ...*general.Variant) (*general.Variant, error) {
 		return w.Node.Get(ctx, tx.Getter(account, contract, method, params))
 	}}, nil
+}
+
+// testBridgeFile is where the script of the community's test network (relayer/e2e/live.sh of the
+// bridge's repository) writes the addresses, in the user's home.
+var testBridgeFile = filepath.Join("credits-live", "wallet-testnet.json")
+
+// bridgeAddresses are the bridge's contracts on the node's network: compiled in for mainnet; on a
+// test network from its script's file, only with a node on this machine or on a private network.
+func (w *Wallet) bridgeAddresses(uuid uint64) (bridge.Addresses, error) {
+	if w.Profile.Network.IsMainnet() {
+		return bridge.AddressesOf(uuid)
+	}
+	if !localNode(w.Profile.Address) {
+		return bridge.Addresses{}, fmt.Errorf("%w: on a test network it needs a node on this machine or on a private network (an address like 127.0.0.1, 10.x or 192.168.x)", bridge.ErrNotAvailable)
+	}
+	path := ExpandHome(w.Profile.BridgeFile)
+	switch {
+	case path == "":
+		home, err := UserHome()
+		if err != nil {
+			return bridge.Addresses{}, err
+		}
+		path = filepath.Join(home, testBridgeFile)
+	case !filepath.IsAbs(path):
+		path = filepath.Join(filepath.Dir(w.Config.Path), path) // like node_key
+	}
+	return bridge.TestAddressesOf(uuid, path)
+}
+
+// localNode tells whether HOST:PORT is this machine or an address of a private network. A name is
+// not looked up: only localhost counts.
+func localNode(address string) bool {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return false
+	}
+	if host == "localhost" {
+		return true
+	}
+	ip, err := netip.ParseAddr(host)
+	return err == nil && (ip.Unmap().IsLoopback() || ip.Unmap().IsPrivate())
 }
 
 func vLong(n int64) *general.Variant    { return &general.Variant{VLong: &n} }
