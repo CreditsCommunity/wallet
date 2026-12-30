@@ -278,6 +278,7 @@ func (s *backupScreen) update(m *model, msg tea.Msg) tea.Cmd {
 		}
 		s.err, s.step = nil, bkWorking
 		w, session, epoch := m.w, m.session, m.epoch
+		m.working++
 		return func() tea.Msg {
 			defer keys.Zero(pw)
 			defer debug.FreeOSMemory()
@@ -368,6 +369,7 @@ func (s *backupScreen) update(m *model, msg tea.Msg) tea.Cmd {
 		s.form.wipe()
 		s.step = bkWorking
 		w, epoch := m.w, m.epoch
+		m.working++
 		return func() tea.Msg {
 			defer keys.Zero(pw)
 			dst, err := w.OpenWallet(pw)

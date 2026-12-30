@@ -30,7 +30,7 @@ func (m *model) configPath() string {
 	if m.w.Config.Path != "" {
 		return m.w.Config.Path
 	}
-	return config.DefaultPath(m.w.DataDir)
+	return config.DefaultPath(m.w.Home)
 }
 
 func (s *foundKeyScreen) update(m *model, msg tea.Msg) tea.Cmd {
@@ -57,7 +57,7 @@ func (s *foundKeyScreen) update(m *model, msg tea.Msg) tea.Cmd {
 		m.screen = nil
 		return nil
 	case "x":
-		if err := wallet.IgnoreNodeKey(m.w.DataDir, s.found.Path); err != nil {
+		if err := wallet.IgnoreNodeKey(m.w.Home, s.found.Path); err != nil {
 			s.err = err
 			return nil
 		}

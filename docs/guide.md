@@ -473,6 +473,25 @@ node's key, `node_key = "NodePrivate.txt"`: the node's key is the account `node`
 `config.toml` is never changed: `credits-wallet --config wallet.toml` uses the set-up's file
 instead.
 
+### Mainnet and test networks
+
+`N`, on the unlock screen and on the main screen, chooses the network: mainnet, or a test network.
+On the command line, add `--profile testnet`. The profile `testnet` needs no configuration: it is the
+community's test network when it runs on this machine (API on port 9090, diag port 9401). A
+`[nodes.testnet]` in `config.toml` replaces it. The wallet locks when you change network, and always
+starts on the usual one.
+
+**Test networks have accounts of their own**, with their own wallet password, in the folder
+`testnet` inside the data folder; profiles marked `testnet` and `private` share them. A signed
+transaction does not say which network it is for: with the same key on both, one signed on a test
+network could be repeated on mainnet. So the wallet refuses to create, import or restore on one side
+a key that is on the other, and a backup goes back only to the side it was made on. CS on a test
+network are worth nothing.
+
+If you used a test network with an earlier release, its accounts are in the mainnet folder and do
+not appear on test networks: make a new account for tests, and never put CS on the old ones on
+mainnet, because what they signed there could be repeated.
+
 ### The network check
 
 Mainnet is the default: the wallet assumes it unless the profile says `testnet` or `private`. On
@@ -687,7 +706,8 @@ without `--yes`, and `account new` needs `--words-file FILE` (or `--show-words`)
   needs them. Whoever asks for them is stealing.
 - **Separate accounts for test networks.** A signed transaction does not say which network it is
   for: one signed on a test network can be replayed on mainnet by whoever runs or watches that test
-  node. Never use an account that holds CS on mainnet anywhere else. Declare test nodes as
+  node. The wallet keeps the accounts apart (`N` changes network): do not work around it with a key
+  used in another program. Declare test nodes as
   `network = "testnet"` (or `private`) in their profile.
 - **Lock the wallet** (`l`) before you leave the terminal, and keep `lock_after_minutes` short.
 - **Keep backups off the machine.** A backup file (`backup export`) is encrypted twice, but it

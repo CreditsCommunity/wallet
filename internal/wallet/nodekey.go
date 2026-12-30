@@ -65,7 +65,7 @@ const NodeKeyEnv = "CREDITS_WALLET_NODE_KEY"
 // guessed from the current folder (a folder someone else controls could hold a planted key pair):
 // flag (--node-key: a file or a node's folder; relative to the current folder), else the profile's
 // node_key (relative to the configuration file's folder), else $CREDITS_WALLET_NODE_KEY (an
-// absolute path). nil when the wallet is not a node's wallet (none of them, or "off").
+// absolute path; for mainnet only, a test network's profile names its key). nil when the wallet is not a node's wallet (none of them, or "off").
 func ResolveNodeKey(p config.Profile, configPath, flag, cwd string) (*NodeKey, error) {
 	value, base, source := flag, cwd, "--node-key"
 	switch {
@@ -75,7 +75,7 @@ func ResolveNodeKey(p config.Profile, configPath, flag, cwd string) (*NodeKey, e
 		if configPath != "" {
 			base = filepath.Dir(configPath)
 		}
-	case os.Getenv(NodeKeyEnv) != "":
+	case os.Getenv(NodeKeyEnv) != "" && p.Network.IsMainnet():
 		value, source = os.Getenv(NodeKeyEnv), "$"+NodeKeyEnv
 		if !filepath.IsAbs(ExpandHome(value)) {
 			return nil, fmt.Errorf("%s=%s: give an absolute path", NodeKeyEnv, value)
@@ -392,7 +392,13 @@ func (w *Wallet) LoadAccount(name string) (*keys.File, error) {
 		}
 		return f, nil
 	}
-	return w.Store.Load(name)
+	f, err := w.Store.Load(name)
+	if errors.Is(err, keys.ErrNotFound) && w.Home != "" {
+		if other, group := w.apart(); other.Exists(name) {
+			err = fmt.Errorf("%w: it is a %s account, and the wallet is on %s: each has its own", err, group, networkGroup(w.Profile.Network))
+		}
+	}
+	return f, err
 }
 
 // HasAccount tells whether an account of that name exists (the node's key included).
