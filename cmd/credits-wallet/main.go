@@ -143,7 +143,8 @@ usage: credits-wallet [global flags] [command] [arguments]
 
 global flags (anywhere on the line):
   --config FILE         configuration file (default: <data folder>/config.toml)
-  --profile NAME        node profile of the configuration
+  --profile NAME        node profile of the configuration; "testnet" needs none: the community's test
+                        network on this machine. Test networks have accounts of their own
   --node HOST:PORT      node API address (an address no profile declares counts as MAINNET)
   --history-node HOST:PORT
                         read the history from this remote full node (read-only, never used
@@ -168,11 +169,12 @@ type app struct {
 	passwordFile string
 	nodeKey      string
 
-	dataDir string
-	tui     bool                 // the terminal interface: it offers a found node key itself
-	found   *wallet.FoundNodeKey // a node key in the current folder, not used
-	w       *wallet.Wallet
-	out     io.Writer
+	// openProfile opens the wallet on a profile (the interface changes network with it)
+	openProfile func(config.Profile) (*wallet.Wallet, error)
+	tui         bool                 // the terminal interface: it offers a found node key itself
+	found       *wallet.FoundNodeKey // a node key in the current folder, not used
+	w           *wallet.Wallet
+	out         io.Writer
 }
 
 // globalFlags registers the flags every command accepts.
@@ -227,7 +229,6 @@ func (a *app) open() error {
 	if err != nil {
 		return err
 	}
-	a.dataDir = dir
 	path, explicit := a.configPath, a.configPath != ""
 	if !explicit {
 		path = config.DefaultPath(dir)
@@ -243,9 +244,19 @@ func (a *app) open() error {
 	if p, err = config.ResolveHistory(p, a.historyNode); err != nil {
 		return err
 	}
-	a.w = wallet.New(cfg, p, dir)
 	cwd, _ := os.Getwd()
-	if a.w.NodeKey, err = wallet.ResolveNodeKey(p, cfg.Path, a.nodeKey, cwd); err != nil {
+	// another profile chosen in the interface: --node-key is only for the one the wallet starts with
+	a.openProfile = func(q config.Profile) (*wallet.Wallet, error) {
+		flag := ""
+		if q.Name == p.Name {
+			q, flag = p, a.nodeKey
+		}
+		w := wallet.New(cfg, q, dir)
+		var err error
+		w.NodeKey, err = wallet.ResolveNodeKey(q, cfg.Path, flag, cwd)
+		return w, err
+	}
+	if a.w, err = a.openProfile(p); err != nil {
 		return err
 	}
 	// the node's key account is said with its address and file the first time it is read
@@ -261,7 +272,7 @@ func (a *app) open() error {
 	if w := config.HomeWarning(); w != "" && os.Getenv("CREDITS_WALLET_HOME") == "" {
 		fmt.Fprintln(os.Stderr, "warning:", w) // the data folder is in that home
 	}
-	for _, warning := range config.PermissionWarnings(dir) {
+	for _, warning := range config.PermissionWarnings(dir, p.Network) {
 		fmt.Fprintln(os.Stderr, "warning:", warning)
 	}
 	return nil
@@ -384,7 +395,7 @@ func (a *app) dispatch(ctx context.Context, cmd string, args []string) error {
 		}
 		a.w.NodeKeyNotice = nil // the interface shows it on its own screen
 		a.w.Warn = nil          // and the warnings of the wallet's opening
-		return tui.Run(a.w, a.dataDir, a.found)
+		return tui.Run(a.w, a.found, a.openProfile)
 	case "status":
 		return a.cmdStatus(ctx, args)
 	case "account":

@@ -23,7 +23,10 @@ type Wallet struct {
 	Node    *node.Client
 	// KDF is the key derivation of new key files (keys.DefaultKDF; lighter only in tests).
 	KDF keys.KDFParams
-	// DataDir is the data folder (the local contract lists are in it).
+	// Home is the wallet's folder: the configuration, and what is common to every network.
+	Home string
+	// DataDir is the folder of the network's accounts and local lists: Home for mainnet, a folder
+	// inside it for the test networks (config.NetworkDir).
 	DataDir string
 	// NodeKey is the node whose wallet this is (its key is the account "node"), nil otherwise.
 	NodeKey *NodeKey
@@ -40,8 +43,9 @@ type Wallet struct {
 }
 
 // New opens a wallet on the data folder and the chosen node profile.
-func New(cfg *config.Config, profile config.Profile, dataDir string) *Wallet {
-	w := &Wallet{Config: cfg, Profile: profile, Store: keys.Store{Dir: config.AccountsDir(dataDir)},
+func New(cfg *config.Config, profile config.Profile, home string) *Wallet {
+	dataDir := config.NetworkDir(home, profile.Network)
+	w := &Wallet{Config: cfg, Profile: profile, Home: home, Store: keys.Store{Dir: config.AccountsDir(dataDir)},
 		Node: node.New(profile.Address), KDF: keys.DefaultKDF, DataDir: dataDir}
 	w.Node.DiagAddress = profile.DiagAddress()
 	if profile.HistoryNode != "" {
@@ -141,6 +145,11 @@ func (w *Wallet) Account(nameOrAddress string) (name string, pub ed25519.PublicK
 	}
 	if pub, err := keys.ParseAddress(nameOrAddress); err == nil {
 		return "", pub, nil
+	}
+	if keys.ValidName(nameOrAddress) == nil && w.Home != "" {
+		if other, group := w.apart(); other.Exists(nameOrAddress) {
+			return "", nil, fmt.Errorf("%s is a %s account, and the wallet is on %s: each has its own", echo.Quote(nameOrAddress), group, networkGroup(w.Profile.Network))
+		}
 	}
 	return "", nil, fmt.Errorf("%s is neither an account (see 'account list') nor an address", echo.Quote(nameOrAddress))
 }

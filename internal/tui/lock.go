@@ -245,6 +245,8 @@ func (m *model) updateLock(msg tea.Msg) tea.Cmd {
 			if m.w.NodeKeyMissing() {
 				m.screen = newNodeKeyScreen(m.w.NodeKey.Dir)
 			}
+		case "N":
+			m.chooseNetwork()
 		case "S":
 			m.screen = &statusScreen{}
 			return m.loadStatus(true)
@@ -375,7 +377,7 @@ func (m *model) lockView() string {
 		if old := len(m.w.OldPasswordAccounts()); old > 0 && m.w.HasWalletPassword() {
 			b.WriteString(keyHelp("M", fmt.Sprintf("move %d accounts with an old password under the wallet password", old)) + "\n")
 		}
-		b.WriteString(keyHelp("Enter", "unlock", "n", "new", "i", "import", "b", "backup", "S", "node", "?", "help", "q", "quit") + "\n")
+		b.WriteString(keyHelp("Enter", "unlock", "n", "new", "i", "import", "b", "backup", "N", "network", "?", "help", "q", "quit") + "\n")
 	case lockPassword, lockOpening:
 		what := "Wallet password (" + f.Name + ")"
 		if f.OldPassword() {

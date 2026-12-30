@@ -116,7 +116,8 @@ In the terminal interface: `[s]` send (with an optional Data field), `[d]` deleg
 address), `[h]` history (`t` token transfers, `e` CSV export), `[c]` contracts (`o` open a `.java`,
 `n` new from a template, `a` a contract by address; on a source `e` edits it in your editor, `d`
 deploys; on a contract Enter reads a getter or signs a call, `g` get, `c` call), `[x]` the USDC bridge
-(on no network yet), `[S]` node status,
+(on test networks only, for now), `[N]` choose the network (mainnet, or a test network with accounts
+of its own), `[S]` node status,
 `[b]` backup (also on the unlock screen: `e` export, `i` import), `[P]` change the wallet password,
 `[M]` move the accounts with an old password under the wallet password.
 

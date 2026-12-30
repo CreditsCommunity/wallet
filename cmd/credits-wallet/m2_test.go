@@ -127,10 +127,10 @@ func TestM2AgainstFakeNode(t *testing.T) {
 		t.Fatalf("a send with --history-node went to the history node: %d %s\n%s", code, out, remote.Log())
 	}
 	os.WriteFile(filepath.Join(home, "config.toml"), []byte("[nodes.local]\naddress = \""+fake.addr+"\"\nnetwork = \"private\"\nhistory_node = \""+remote.addr+"\"\n"), 0o600)
-	if out, _, code = run("history", "test", "--json"); code != 0 || !strings.Contains(out, `"remote": true`) {
+	if out, _, code = run("history", testAddr, "--json"); code != 0 || !strings.Contains(out, `"remote": true`) {
 		t.Fatalf("history_node from the configuration: %d %s", code, out)
 	}
-	if out, _, code = run("history", "test", "--history-node", "local"); code != 0 || !strings.Contains(out, "local node "+fake.addr) {
+	if out, _, code = run("history", testAddr, "--history-node", "local"); code != 0 || !strings.Contains(out, "local node "+fake.addr) {
 		t.Fatalf("--history-node local: %d %s", code, out)
 	}
 	t.Logf("fake node log:\n%s", fake.Log())
