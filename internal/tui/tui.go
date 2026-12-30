@@ -275,7 +275,11 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if (m.unlocked != nil || m.session != nil) && m.lockAfter > 0 && m.now().Sub(m.lastInput) >= m.lockAfter && !m.sending() {
 			m.lockSession(fmt.Sprintf("locked after %s without a key press", m.lockAfter), "")
 		}
-		return m, tea.Batch(m.loadStatus(m.oldest == 0), m.refreshCurrent(), tick())
+		var reading tea.Cmd
+		if s, ok := m.screen.(*bridgeScreen); ok {
+			reading = s.refresh(m)
+		}
+		return m, tea.Batch(m.loadStatus(m.oldest == 0), m.refreshCurrent(), reading, tick())
 	case tea.KeyMsg:
 		m.lastInput = m.now()
 		if msg.String() == "ctrl+c" {
@@ -360,6 +364,12 @@ func (m *model) updateMain(msg tea.Msg) tea.Cmd {
 		case "c":
 			if f := m.current(); f != nil {
 				s := newContractsScreen(f)
+				m.screen = s
+				return s.load(m)
+			}
+		case "x":
+			if f := m.current(); f != nil {
+				s := newBridgeScreen(f)
 				m.screen = s
 				return s.load(m)
 			}
@@ -476,7 +486,7 @@ func (m *model) mainView() string {
 			left.WriteString(stDim.Render("  "+name) + tag + "\n")
 		}
 	}
-	left.WriteString("\n" + keyHelp("a", "switch") + "\n" + keyHelp("n", "new") + "\n" + keyHelp("i", "import") + "\n" + keyHelp("q", "quit"))
+	left.WriteString("\n" + keyHelp("a", "switch") + "\n" + keyHelp("n", "new") + "\n" + keyHelp("i", "import") + "\n" + keyHelp("x", "bridge") + "\n" + keyHelp("q", "quit"))
 	leftCol := lipgloss.NewStyle().Width(21).Render(left.String())
 
 	// details of the selected account
@@ -552,6 +562,9 @@ func (m *model) tokenLine(name string, width int) string {
 	where := ""
 	if l.Note != "" {
 		where = " (found from history)"
+	}
+	if l.BridgeErr != nil {
+		where += " (csUSDC not read)"
 	}
 	if len(l.Holdings) == 0 {
 		return stDim.Render("Tokens     none" + where)
@@ -709,6 +722,7 @@ var helpText = [][2]string{
 	{"d", "delegations: made and received; n delegate, w withdraw"},
 	{"t", "tokens: every token held with its contract address; s send, a add a token, x remove it from your list, y copy the address (or Shift+drag)"},
 	{"c", "contracts: o open a .java, n new from a template, a open an address; a source compiles on the node (e edits it in $EDITOR, d deploys); a contract's methods: Enter reads a @Getter free or signs a call"},
+	{"x", "the USDC bridge: sell or buy CS for csUSDC, move it to Polygon"},
 	{"h", "history of the selected account (e: export CSV)"},
 	{"y", "copy the selected account's address (or select it with Shift+drag)"},
 	{"n / i", "new account / import a key, a 24-word phrase or a keys JSON"},

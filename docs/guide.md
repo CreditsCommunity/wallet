@@ -600,6 +600,9 @@ The cache costs: at its first start with the cache on, the node rebuilds it (it 
 among all deployed contracts and their transactions, which takes a while), and it then reads token
 balances in the background after each token call.
 
+**csUSDC, the token of the USDC bridge, is always listed** where the network has the bridge: the
+wallet reads its balance from the contract, also when the node does not know that you received some.
+
 **The cache is complete only if it was on while the node read every block.** A full node with
 `tokens_cache=true` from the start knows every holder, and keeps them when it prunes later. A
 pruned node, or one started from the published snapshot, that turns the cache on later lists every
@@ -610,6 +613,68 @@ contract).
 
 A token transfer costs about 0.0175 CS plus the execution; the CS balance must also cover the
 signed max fee (1 CS), which the node holds while the call runs.
+
+### The USDC bridge
+
+> **Not available yet.** The bridge's contracts are not on mainnet. Until a release of the wallet
+> knows their addresses, every command below answers "the bridge is not available on this network".
+
+The bridge links CREDITS and Polygon. On CREDITS it uses **csUSDC**, a token that stands for USDC
+kept in the bridge's vault on Polygon. With the wallet you can sell CS for csUSDC, buy CS with
+csUSDC, and move csUSDC to Polygon as USDC. csUSDC reach your account when you sell CS, or with a
+deposit of USDC on Polygon, which is made with a Polygon wallet and not with this one. A deposit
+also turns a small part of itself into CS, which the relayers send to your account: this is why you
+may receive CS that you did not buy.
+
+`x` on the main screen opens the bridge for the selected account: the day's prices, the lowest
+offers, your offers, the buys in progress and the last operation (`h` shows them all). Only the
+actions that the bridge accepts at that moment are shown.
+
+| Key | Command | What it does |
+|---|---|---|
+| `s` | `bridge sell main 1000 0.0105` | offers 1000 CS at 0.0105 csUSDC for one CS |
+| `x` | `bridge cancel main 12` | takes offer 12 back |
+| `b` | `bridge buy main 20 --max-price 0.011` | spends 20 csUSDC on the cheapest offers |
+| `c` | `bridge collect main` | receives the CS bought now, without waiting for the relayers |
+| `w` | `bridge withdraw main 50 0x…` | moves 50 csUSDC to an address on Polygon |
+| `r` | `bridge status main` | reads the bridge again (free) |
+
+- **Sell.** At least 10 CS, at a price inside the day's range. The CS leave your account at once and
+  come back if you cancel. An offer waits until somebody buys it: that may take long, or never
+  happen.
+- **Buy.** At least 1 csUSDC, and enough for 1 CS when you have none to collect. What you type
+  includes the bridge's fee, which is paid **even if nothing is bought**. Without a highest price of
+  your own the limit is today's highest price; `any` means no limit. The relayers carry the buy out,
+  usually in some minutes. Then they send you the CS, and the csUSDC not spent come back. If the
+  offers get worse after the review, the wallet sends nothing and asks you to review the buy again.
+- **Collect.** You do not need to: the relayers send you 0.1 CS or more by themselves, usually in a
+  minute or two, and pay for it. Less than 0.1 CS arrives after about 30 days. `c` is there for when
+  you do not want to wait, or when the CS do not arrive; you then pay the network fee.
+- **Move to Polygon.** At least 5 csUSDC at launch. Use the address of **your own wallet**, never an
+  exchange's deposit address, and check it whole: the csUSDC are destroyed at once, the address
+  cannot be changed later, and an exchange may not credit a payment that comes from a contract. The
+  relayers then send the USDC to that address, usually in a minute or two, and you need no POL.
+  Large withdrawals, or many on the same day, can wait 24 hours or longer. If the USDC do not
+  arrive, claim them on the page that the wallet shows, with any Polygon wallet and some POL for the
+  gas: they always go to the address you gave.
+
+**What it costs.** The bridge's fee is in csUSDC and the review shows it before you sign. At launch
+it is 0.1 % of a buy and 0.5 % of a move to Polygon, at least 0.05 csUSDC each time; votes can
+change it. Sellers pay no bridge fee. The network's fee is in CS, on top. These are the costs of one
+run on a private test network with no other traffic (December 2026); on mainnet they can differ:
+
+| Operation | Network fee, in CS |
+|---|---|
+| sell, buy, move to Polygon | about 0.0175 |
+| cancel an offer, collect | about 0.0262 (the bridge also sends you the CS) |
+
+The signed max fee is 0.1 CS, and the account needs at least that much CS for every operation (for a
+sale, besides the CS offered).
+
+**The outcome.** A transaction in a block is not enough: the wallet reads from the bridge's
+contracts whether the operation was done. If it says that the outcome "is not known yet", **do not
+repeat the operation**: `bridge status`, or the bridge's screen, looks for it again. In scripts, the
+exit code is 0 only when the operation is done. For a buy, done means registered: the CS come later.
 
 ### History
 
@@ -750,6 +815,8 @@ without `--yes`, and `account new` needs `--words-file FILE` (or `--show-words`)
 | Tokens "found from history (may be incomplete on a pruned node)" | The node keeps no token cache. Turn on `tokens_cache=true` in `[api]` of its `config.ini` and restart it, or add the token with `token add`. |
 | A token is missing although the cache is on | The cache was turned on after the node pruned, or the node started from a snapshot: it knows every token, but not the wallets whose last use of a token is older than its oldest block. Add the token with `token add` (its balance is read from the contract). The node's first start with the cache on also takes a while (log: `tokens loaded!`). |
 | "the executor lost the errors" when compiling | The node's contract executor did not return the error lines; fix the source with an IDE or update the node's executor. |
+| "the bridge is not available on this network" | This release does not know a bridge on the profile's network: see [The USDC bridge](#the-usdc-bridge). |
+| "the outcome of the … is not known yet" (bridge) | Do not repeat it. `bridge status ACCOUNT` looks for it again. |
 | "sent, but … check history later" | Do not send again. Check `history` in a minute: the transaction is in a block, or it expired and you can send again. |
 | Garbled screen | Use a terminal with UTF-8 and at least 80×24 (Windows Terminal on Windows). |
 | Pasting an address says "not a CREDITS address" | What was pasted is not a whole address: copy it again, all of it. If the address you copied is right and the paste differs, something on this computer changed the clipboard: do not send. |

@@ -58,6 +58,21 @@ jobs:
           CREDITS_WALLET_FAKE_NODE: '1'  # the offline transfer test must run, not be skipped
         run: go test -count=1 ./...
 
+      # the tag bridge_testnet reads the bridge's addresses from a file: releases must not have it
+      # (ci/release/build.sh refuses such a binary; here: the check finds it, and a plain build has none)
+      - name: The bridge's test option is only in test builds
+        run: |
+          go vet -tags bridge_testnet ./...
+          go build -tags bridge_testnet -o "$RUNNER_TEMP/test-build" ./cmd/credits-wallet
+          go build -o "$RUNNER_TEMP/plain-build" ./cmd/credits-wallet
+          grep -qa CREDITS_WALLET_BRIDGE_TESTNET_FILE "$RUNNER_TEMP/test-build"
+          ! grep -qa CREDITS_WALLET_BRIDGE_TESTNET_FILE "$RUNNER_TEMP/plain-build"
+
+      - name: The bridge's commands and screens against the fake bridge
+        env:
+          CREDITS_WALLET_FAKE_NODE: '1'
+        run: go test -tags bridge_testnet -count=1 -run Bridge ./cmd/credits-wallet ./internal/tui
+
       - name: The session's locked key under the race detector
         run: go test -race -count=1 -run LockedKey ./internal/keys
 

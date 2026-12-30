@@ -109,6 +109,17 @@ usage: credits-wallet [global flags] [command] [arguments]
   contract pay <account> <contract> <amount> [--data TEXT] [--yes]
                                         send CS to a contract: its payable() runs
   contract list <account|address>       contracts deployed by the account (node and local list)
+  bridge status <account|address>       the USDC bridge: today's price range, csUSDC, CS to collect,
+                                        own offers, buys in progress, operations not known yet
+  bridge sell <account> <CS> <price> [--yes] [--wait SECONDS]
+                                        offer CS for csUSDC at a price (csUSDC for one CS)
+  bridge cancel <account> <offer>       take an offer back: its CS return
+  bridge buy <account> <csUSDC> [--max-price P|any]
+                                        buy CS from the cheapest offers, up to P (today's highest
+                                        price without it); the rest comes back, the fee does not
+  bridge collect <account>              receive the CS bought now, without waiting for the relayers
+  bridge withdraw <account> <csUSDC> <0x address>
+                                        move csUSDC to USDC on Polygon
   wallet                                the wallet password: set, accounts with an old password
   wallet migrate                        move the accounts that still have a password each under
                                         the wallet password (chosen now when there is none: it
@@ -328,7 +339,7 @@ func run(args []string) int {
 // valueFlags are the flags that take a value (the next argument, unless written --flag=value).
 var valueFlags = map[string]bool{"config": true, "profile": true, "node": true, "password-file": true,
 	"format": true, "out": true, "csv": true, "limit": true, "offset": true, "wait": true, "words-file": true,
-	"history-node": true, "node-key": true, "data": true, "until": true, "token": true, "from": true, "rename-suffix": true, "new-password-file": true, "wallet-password-file": true}
+	"history-node": true, "node-key": true, "data": true, "until": true, "token": true, "from": true, "rename-suffix": true, "max-price": true, "new-password-file": true, "wallet-password-file": true}
 
 // findCommand returns the first argument that is neither a flag nor a flag's value.
 func findCommand(args []string) string {
@@ -405,6 +416,8 @@ func (a *app) dispatch(ctx context.Context, cmd string, args []string) error {
 		return a.cmdToken(ctx, args)
 	case "contract":
 		return a.cmdContract(ctx, args)
+	case "bridge":
+		return a.cmdBridge(ctx, args)
 	case "backup":
 		return a.cmdBackup(ctx, args)
 	case "wallet":

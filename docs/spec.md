@@ -569,6 +569,9 @@ transactions. Running the wallet next to the user's own node is what the design 
      another wallet's call is not in the account's history: such tokens appear only in a token
      cache or once added. `TokenTransfersListGet` (every transfer of the network) is served from the
      same cache as `TokenBalancesGet`, so it adds nothing where the cache is off.
+  Where the network has the USDC bridge (5.7), its **csUSDC comes first**, its balance always read
+  from the Token contract: a relayer's call credits it, so neither a token cache nor the history
+  knows the holder. When it cannot be read the list says so (`bridge_error` in `--json`).
   The **local token list** is `tokens/<address>.json` in the data folder (mode 600, written whole then
   renamed, only a regular file is read; public data only): address, network, how (`added` by
   `token add` or the TUI's `a`, always listed with its balance, 0 included; `sent` by the wallet)
@@ -754,6 +757,38 @@ A pruned node keeps only recent blocks, so the history of an account may not be 
   backslashes escaped, on screen and in the commands' output; `--json` also escapes the C1 controls
   (U+0080-U+009F) and the Unicode format characters (such as U+202E) as `\uXXXX`.
 
+### 5.7 The USDC bridge
+
+Offers of CS for csUSDC, buys, and withdrawals of csUSDC to Polygon, as calls of the bridge's Token
+and Exchange contracts. In development: no network has the bridge yet, and every command answers
+that it is not available.
+
+- **Addresses** are compiled in by network uuid, from the bridge's signed release: never typed or
+  read from a node. Builds with the tag `bridge_testnet` read those of a private network from a file
+  (`CREDITS_WALLET_BRIDGE_TESTNET_FILE`, never mainnet's); `ci/release/build.sh` refuses such a binary.
+- **Reads** are free getters. An answer that is not exactly in its expected form is an error, never a
+  zero. The offers are read in overlapping pages, again when they moved in between.
+- **Checks**: a call the contracts refuse still costs its fee, so the wallet applies their rules when
+  it prepares the operation and again just before signing (range of the day, pause, block, limits,
+  balances, the bridge's fee, and for a buy the offers: fewer CS than reviewed, and nothing is sent). A pause that cannot be read counts as closed for buys and withdrawals.
+- **Max fee**: 0.1 CS signed, not the usual 1 CS. The review estimates two network fees for a call (it
+  and its new state), three when the contract also sends CS. Measured with the real contracts on an
+  idle private network, one run (2026-12-29): sell, buy and withdraw 0.0175 CS, cancel and collect
+  0.0262 CS.
+- **Journal**: `bridge/<address>/` in the data folder, one file per operation (mode 600, public data),
+  written before the transaction is sent; without it nothing is sent.
+- **Outcome**: a transaction in a block is not a success, since the contract runs afterwards. The
+  outcome is read from the contracts' state: done; refused (5 minutes after its block the state does
+  not show it); not recorded (30 minutes after sending it is in no block); until then unknown. While an
+  operation is unknown, no other of the same kind is sent, and none is ever repeated by itself.
+- **Exit code**: 0 only when the outcome is done. `bridge status` looks again for the unknown ones.
+- **Screen** (`x` on the main screen): the day's prices, the lowest offers a buy can reach, the
+  account's own, the buys in progress, the last operations (`h`: all of the journal). It reads the
+  contracts when it opens, after an action and every 30 seconds, never while an action is open. Only
+  the actions the bridge takes at that moment are offered (`s` sell, `b` buy, `x` cancel, `c` collect,
+  `w` to Polygon). Each has the review and the confirmation of every other transaction, warnings
+  first, and ends with the outcome above.
+
 ## 6. Terminal interface
 
 Keyboard first (arrows, Tab, Enter, Esc, `?` for help), mouse where the terminal supports it, light
@@ -897,6 +932,9 @@ credits-wallet contract get <address> <method> [args…] [--from ACCOUNT]
 credits-wallet contract call <account> <address> <method> [args…] [--yes]
 credits-wallet contract pay <account> <address> <amount> [--data TEXT] [--yes]
 credits-wallet contract list <account|address>
+credits-wallet bridge status <account|address>                                            # 5.7
+credits-wallet bridge sell <account> <CS> <price> | cancel <account> <offer> | collect <account>
+credits-wallet bridge buy <account> <csUSDC> [--max-price P|any] | withdraw <account> <csUSDC> <0x address>
 global: --node HOST:PORT  --history-node HOST:PORT  --json  --config FILE
 ```
 
