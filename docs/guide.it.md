@@ -637,9 +637,11 @@ la commissione massima firmata (1 CS), che il nodo trattiene mentre la chiamata 
 
 ### Il bridge USDC
 
-> **Non ancora disponibile.** I contratti del bridge non sono su mainnet. Finché una release del
-> wallet non ne conosce gli indirizzi, ogni comando qui sotto risponde "the bridge is not available
-> on this network".
+> **Non ancora su mainnet.** Finché una release del wallet non conosce gli indirizzi dei contratti di
+> mainnet, lì ogni comando qui sotto risponde "the bridge is not available on this network". Puoi
+> provare il bridge sulla rete di test della community (`N`, oppure `--profile testnet`), quando è in
+> esecuzione sulla tua macchina: il wallet legge gli indirizzi dei contratti dal file scritto dal suo
+> script, `~/credits-live/wallet-testnet.json` (altrove: `bridge_file` nel profilo).
 
 Il bridge collega CREDITS e Polygon. Su CREDITS usa i **csUSDC**, un token che rappresenta gli USDC
 custoditi nel vault del bridge su Polygon. Con il wallet puoi vendere CS in cambio di csUSDC,

@@ -1,5 +1,3 @@
-//go:build bridge_testnet
-
 package tui
 
 import (
@@ -15,7 +13,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/CreditsCommunity/wallet/internal/bridge"
 	"github.com/CreditsCommunity/wallet/internal/config"
 	"github.com/CreditsCommunity/wallet/internal/keys"
 	"github.com/CreditsCommunity/wallet/internal/wallet"
@@ -125,7 +122,10 @@ func newFlow(t *testing.T) *flow {
 		}
 		t.Skip("python3 with thriftpy2, PyNaCl and base58 not available")
 	}
-	home, env := t.TempDir(), os.Environ() // python finds its packages in the real home
+	home, env := t.TempDir(), os.Environ()        // python finds its packages in the real home
+	if err := os.Chmod(home, 0o700); err != nil { // the folder of the bridge's addresses
+		t.Fatal(err)
+	}
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	f := &flow{t: t, scenario: filepath.Join(home, "scenario.json")}
@@ -135,7 +135,6 @@ func newFlow(t *testing.T) *flow {
 		"vault": "0xfb6916095ca1df60bb79ce92ce3ea74c37c5d359", "usdc": "0xdbf03b407c01e7cd3cbea99509d93f8dddc8c6fb", "claim_page": "https://claim.example"}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv(bridge.TestFileVar, addresses)
 
 	api, diag := freeAddr(t), freeAddr(t)
 	_, port, _ := net.SplitHostPort(api)
@@ -159,7 +158,7 @@ func newFlow(t *testing.T) *flow {
 		}
 	}
 
-	w := wallet.New(config.Default(), config.Profile{Name: "private", Address: api, Diag: diag, Network: config.Private}, filepath.Join(home, ".credits-wallet"))
+	w := wallet.New(config.Default(), config.Profile{Name: "private", Address: api, Diag: diag, Network: config.Private, BridgeFile: addresses}, filepath.Join(home, ".credits-wallet"))
 	w.KDF = lightKDF()
 	seed, _ := keys.NewMasterSeed()
 	if _, err := w.CreateAccount("main", keys.DeriveKey(&seed), []byte("pw")); err != nil {
@@ -289,7 +288,9 @@ func TestBridgeFlow(t *testing.T) {
 	}
 
 	// a network without the bridge
-	t.Setenv(bridge.TestFileVar, "")
+	if err := os.Remove(f.m.w.Profile.BridgeFile); err != nil {
+		t.Fatal(err)
+	}
 	f.key("esc")
 	f.key("x")
 	f.sees("not available on this network")

@@ -760,12 +760,16 @@ A pruned node keeps only recent blocks, so the history of an account may not be 
 ### 5.7 The USDC bridge
 
 Offers of CS for csUSDC, buys, and withdrawals of csUSDC to Polygon, as calls of the bridge's Token
-and Exchange contracts. In development: no network has the bridge yet, and every command answers
-that it is not available.
+and Exchange contracts. In development: mainnet has no bridge yet, and there every command
+answers that it is not available.
 
 - **Addresses** are compiled in by network uuid, from the bridge's signed release: never typed or
-  read from a node. Builds with the tag `bridge_testnet` read those of a private network from a file
-  (`CREDITS_WALLET_BRIDGE_TESTNET_FILE`, never mainnet's); `ci/release/build.sh` refuses such a binary.
+  read from a node. A test network made anew has other ones: they come from the file its
+  script writes, `~/credits-live/wallet-testnet.json` or the profile's `bridge_file` (relative to the
+  configuration's folder), only on a profile that is not on mainnet, with a node on this machine or on
+  a private network that tells its uuid, and only for that uuid. A file that names mainnet is refused, and
+  so is one that is not the user's (or root's) or that others can write to, itself or its folder.
+  Compiled addresses always win.
 - **Reads** are free getters. An answer that is not exactly in its expected form is an error, never a
   zero. The offers are read in overlapping pages, again when they moved in between.
 - **Checks**: a call the contracts refuse still costs its fee, so the wallet applies their rules when

@@ -1,5 +1,3 @@
-//go:build bridge_testnet
-
 package main
 
 import (
@@ -10,14 +8,9 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/CreditsCommunity/wallet/internal/bridge"
 )
 
-// The bridge's commands against testdata/fake_bridge.py. The addresses of a private network are read
-// from a file only in builds with the tag bridge_testnet:
-//
-//	go test -tags bridge_testnet -run Bridge ./cmd/credits-wallet
+// The bridge's commands against testdata/fake_bridge.py.
 const (
 	bridgeToken    = "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR3"
 	bridgeExchange = "CktRuQ2mttgRGkXJtyksdKHjUdc2C4TgDzyB98oEzy8a"
@@ -34,6 +27,9 @@ type bridgeRig struct {
 
 func newBridgeRig(t *testing.T) *bridgeRig {
 	r := &bridgeRig{t: t, home: t.TempDir()}
+	if err := os.Chmod(r.home, 0o700); err != nil { // the folder of the bridge's addresses
+		t.Fatal(err)
+	}
 	t.Setenv("CREDITS_WALLET_HOME", r.home)
 	r.scenario = filepath.Join(r.home, "scenario.json")
 	r.set(nil)
@@ -46,9 +42,9 @@ func newBridgeRig(t *testing.T) *bridgeRig {
 		}
 		return path
 	}
-	t.Setenv(bridge.TestFileVar, write("bridge.json", `{"`+bridgeUUID+`": {"token": "`+bridgeToken+`", "exchange": "`+bridgeExchange+`",
-		"vault": "0xfb6916095ca1df60bb79ce92ce3ea74c37c5d359", "usdc": "0xdbf03b407c01e7cd3cbea99509d93f8dddc8c6fb", "claim_page": "https://claim.example"}}`))
-	write("config.toml", "node = \"private\"\n[nodes.private]\naddress = \""+r.fake.addr+"\"\ndiag = \"127.0.0.1:"+diag+"\"\nnetwork = \"private\"\n")
+	write("bridge.json", `{"`+bridgeUUID+`": {"token": "`+bridgeToken+`", "exchange": "`+bridgeExchange+`",
+		"vault": "0xfb6916095ca1df60bb79ce92ce3ea74c37c5d359", "usdc": "0xdbf03b407c01e7cd3cbea99509d93f8dddc8c6fb", "claim_page": "https://claim.example"}}`)
+	write("config.toml", "node = \"private\"\n[nodes.private]\naddress = \""+r.fake.addr+"\"\ndiag = \"127.0.0.1:"+diag+"\"\nnetwork = \"private\"\nbridge_file = \"bridge.json\"\n")
 	pw := write("pw", "a test password\n")
 	if out, code := runWallet(t, "account", "import", "test", write("key.txt", testKey+"\n"), "--password-file", pw); code != 0 {
 		t.Fatal("import", out)
@@ -236,7 +232,9 @@ func TestBridgeRefusals(t *testing.T) {
 		}
 	}
 	// a network without the bridge
-	t.Setenv(bridge.TestFileVar, "")
+	if err := os.Remove(filepath.Join(r.home, "bridge.json")); err != nil {
+		t.Fatal(err)
+	}
 	r.refused("not available on this network", "sell", "test", "20", "0.01")
 }
 

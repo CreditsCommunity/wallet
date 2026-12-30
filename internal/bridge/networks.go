@@ -24,26 +24,12 @@ type entry struct{ token, exchange, vault, usdc, claimPage string }
 // networks is keyed by the network's uuid. Empty: the bridge's contracts are not final.
 var networks = map[uint64]entry{}
 
-// testNetworks reads the addresses of a private network; set only in builds with the tag
-// bridge_testnet, which releases never have (testnet.go).
-var testNetworks func() (map[uint64]entry, error)
-
 // ErrNotAvailable: this wallet knows no bridge on the network.
 var ErrNotAvailable = errors.New("the bridge is not available on this network")
 
-// AddressesOf is the bridge on the network with that uuid.
+// AddressesOf is the bridge on the network with that uuid, as compiled in.
 func AddressesOf(uuid uint64) (Addresses, error) {
-	table := networks
-	if testNetworks != nil {
-		t, err := testNetworks()
-		if err != nil {
-			return Addresses{}, err
-		}
-		if _, compiled := networks[uuid]; !compiled {
-			table = t
-		}
-	}
-	e, ok := table[uuid]
+	e, ok := networks[uuid]
 	if !ok || uuid == 0 {
 		return Addresses{}, ErrNotAvailable
 	}

@@ -60,6 +60,10 @@ type Profile struct {
 	// path relative to the configuration file's folder), used in place as the account "node".
 	// Unset: $CREDITS_WALLET_NODE_KEY if set, on mainnet; "off": never. Never guessed from the current folder.
 	NodeKey string `toml:"node_key"`
+	// BridgeFile is the file with the USDC bridge's addresses on a test network, written by the script
+	// that starts it; empty: where the script puts it (~/credits-live/wallet-testnet.json). Refused on
+	// mainnet, whose addresses are in the wallet.
+	BridgeFile string `toml:"bridge_file"`
 }
 
 // NodeKeyOff is the value of node_key that turns the node's key account off.
@@ -141,6 +145,8 @@ network = "mainnet"
 # network = "testnet"
 # network_uuid = "1234567890123456789"   # optional: the uuid this network must have (the node
 #                                        # must then report it, or nothing is sent)
+# bridge_file = "/home/me/credits-live/wallet-testnet.json"   # optional: the USDC bridge's addresses
+#                                        # on this test network (default: this place, in your home)
 # require_network_uuid = true            # optional: send only when the node confirms its network
 `
 
@@ -258,6 +264,9 @@ func Parse(text, path string) (*Config, error) {
 		default:
 			return nil, fmt.Errorf("%s: nodes.%s.network %q: expected mainnet, testnet or private", path, name, p.Network)
 		}
+		if p.BridgeFile != "" && p.Network.IsMainnet() {
+			return nil, fmt.Errorf("%s: nodes.%s.bridge_file: only for a test network: mainnet's bridge is in the wallet", path, name)
+		}
 	}
 	if c.Node == "" {
 		if len(c.Nodes) == 1 {
@@ -331,6 +340,7 @@ func (c *Config) Resolve(profile, addressOverride string) (Profile, error) {
 	out.HistoryNode = ""
 	out.Diag = ""
 	out.NetworkUUID = ""
+	out.BridgeFile = ""
 	out.RequireNetworkUUID = false
 	if !p.Network.IsMainnet() {
 		out.NodeKey = NodeKeyOff // a test network's node's key is not for mainnet

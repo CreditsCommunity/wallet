@@ -1,5 +1,3 @@
-//go:build bridge_testnet
-
 package main
 
 import (
@@ -23,10 +21,11 @@ import (
 //
 //	CREDITS_WALLET_BRIDGE_LIVE=.../live.json CREDITS_WALLET_BRIDGE_LIVE_SH=.../live.sh \
 //	CREDITS_WALLET_BRIDGE_TESTNET_FILE=.../wallet-testnet.json \
-//	go test -tags bridge_testnet -count=1 -timeout 60m -v -run '^TestBridgeLive$' ./cmd/credits-wallet
+//	go test -count=1 -timeout 60m -v -run '^TestBridgeLive$' ./cmd/credits-wallet
 const (
-	liveVar   = "CREDITS_WALLET_BRIDGE_LIVE"
-	liveShVar = "CREDITS_WALLET_BRIDGE_LIVE_SH"
+	liveVar     = "CREDITS_WALLET_BRIDGE_LIVE"
+	liveShVar   = "CREDITS_WALLET_BRIDGE_LIVE_SH"
+	liveFileVar = "CREDITS_WALLET_BRIDGE_TESTNET_FILE"
 )
 
 func TestBridgeLive(t *testing.T) {
@@ -34,8 +33,8 @@ func TestBridgeLive(t *testing.T) {
 	if file == "" && script == "" {
 		t.Skip("no private network with the bridge: " + liveVar + " and " + liveShVar + " are not set")
 	}
-	if script == "" || os.Getenv(bridge.TestFileVar) == "" {
-		t.Fatalf("%s, %s and %s go together", liveVar, liveShVar, bridge.TestFileVar)
+	if script == "" || os.Getenv(liveFileVar) == "" {
+		t.Fatalf("%s, %s and %s go together", liveVar, liveShVar, liveFileVar)
 	}
 	data, err := os.ReadFile(file)
 	if err != nil {
@@ -54,7 +53,7 @@ func TestBridgeLive(t *testing.T) {
 		}
 		t.Logf("live.sh %v (%s): %s", args, time.Since(start).Round(time.Second), strings.TrimSpace(string(out)))
 	}
-	r := &liveRig{t: t, patience: 10 * time.Minute, quiet: 15,
+	r := &liveRig{t: t, file: os.Getenv(liveFileVar), patience: 10 * time.Minute, quiet: 15,
 		fund:  func(address string) { sh("fund", address) },
 		claim: func(id int64) { sh("claim", fmt.Sprint(id)) }}
 	// A deposit also buys CS with 2 % of it, at least 1 csUSDC, some time after the rest is credited:
@@ -76,6 +75,9 @@ func TestBridgeLive(t *testing.T) {
 // The same steps against the fake bridge, so that the test itself is known to work.
 func TestBridgeLiveStepsOnFake(t *testing.T) {
 	home := t.TempDir()
+	if err := os.Chmod(home, 0o700); err != nil { // the folder of the bridge's addresses
+		t.Fatal(err)
+	}
 	scenario, addresses := filepath.Join(home, "scenario.json"), filepath.Join(home, "bridge.json")
 	for path, text := range map[string]string{
 		scenario: `{"token": "` + bridgeToken + `", "exchange": "` + bridgeExchange + `", "ledger": true}`,
@@ -86,7 +88,6 @@ func TestBridgeLiveStepsOnFake(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	t.Setenv(bridge.TestFileVar, addresses)
 	diag := fmt.Sprint(freePort(t))
 	fake := startFakeNode(t, "--bridge", scenario, "--diag-port", diag, "--network-uuid", bridgeUUID)
 	claimed := int64(-1)
@@ -96,7 +97,7 @@ func TestBridgeLiveStepsOnFake(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	r := &liveRig{t: t, patience: 10 * time.Second, quiet: 1,
+	r := &liveRig{t: t, file: addresses, patience: 10 * time.Second, quiet: 1,
 		fund: func(string) {}, deposit: func(string, string) {}, claim: func(id int64) { claimed = id }, deliver: deliver}
 	r.open(fake.addr, "127.0.0.1:"+diag)
 	r.trade()
@@ -107,6 +108,7 @@ func TestBridgeLiveStepsOnFake(t *testing.T) {
 
 type liveRig struct {
 	t        *testing.T
+	file     string        // the bridge's addresses
 	patience time.Duration // for what the relayers do
 	quiet    int           // seconds without a change after which a balance counts as final
 	flags    []string
@@ -122,7 +124,7 @@ func (r *liveRig) open(api, diag string) {
 	home := r.t.TempDir()
 	r.t.Setenv("CREDITS_WALLET_HOME", home)
 	pw := filepath.Join(home, "pw")
-	for path, text := range map[string]string{pw: "a test password\n", filepath.Join(home, "config.toml"): "node = \"private\"\n[nodes.private]\naddress = \"" + api + "\"\ndiag = \"" + diag + "\"\nnetwork = \"private\"\n"} {
+	for path, text := range map[string]string{pw: "a test password\n", filepath.Join(home, "config.toml"): "node = \"private\"\n[nodes.private]\naddress = \"" + api + "\"\ndiag = \"" + diag + "\"\nnetwork = \"private\"\nbridge_file = \"" + r.file + "\"\n"} {
 		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 			r.t.Fatal(err)
 		}

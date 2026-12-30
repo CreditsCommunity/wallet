@@ -39,10 +39,6 @@ for target in linux/amd64 windows/amd64 darwin/arm64; do
     [ "$os" != windows ] || exe=credits-wallet.exe
     GOOS=$os GOARCH=$arch go build -trimpath -buildvcs=true \
         -ldflags "-s -w -buildid= -X main.version=$version" -o "$dir/$exe" ./cmd/credits-wallet
-    # the bridge's addresses come from a file only in test builds (tag bridge_testnet)
-    if grep -qa CREDITS_WALLET_BRIDGE_TESTNET_FILE "$dir/$exe"; then
-        echo "$target: a test build (bridge_testnet): refused" >&2; exit 1
-    fi
     install -m 644 README.md LICENSE docs/guide.md docs/guide.it.md "$dir/"
     chmod 755 "$dir/$exe"
     find "$dir" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
