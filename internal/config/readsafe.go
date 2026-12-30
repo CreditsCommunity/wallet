@@ -15,13 +15,14 @@ func ReadSafe(path string, max int64, what string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	dir := filepath.Dir(real)
-	dst, err := os.Stat(dir)
-	if err != nil {
-		return nil, err
-	}
-	if err := ownedSafe(dir, dst, "the folder of "+what); err != nil {
-		return nil, err
+	for _, dir := range []string{filepath.Dir(path), filepath.Dir(real)} { // a link's, and its target's
+		dst, err := os.Stat(dir)
+		if err != nil {
+			return nil, err
+		}
+		if err := ownedSafe(dir, dst, "the folder of "+what); err != nil {
+			return nil, err
+		}
 	}
 	lst, err := os.Lstat(real) // before opening it: a pipe would block
 	if err != nil {

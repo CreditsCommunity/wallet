@@ -54,6 +54,8 @@ func TestTestAddresses(t *testing.T) {
 	}
 	write(`{"42":`+strings.Replace(good, "http://", "file://", 1)+`}`, 0o600)
 	refused(42, "not a web address")
+	write(`{"42":`+strings.Replace(good, "/claim/", `/\u001b[2J`, 1)+`}`, 0o600)
+	refused(42, "not a web address")
 	write(`{"42":{}}`, 0o600)
 	refused(42, path)
 	write(`{`, 0o600)

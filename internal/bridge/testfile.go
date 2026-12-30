@@ -47,7 +47,8 @@ func TestAddressesOf(uuid uint64, path string) (a Addresses, err error) {
 	if !ok {
 		return Addresses{}, fmt.Errorf("%w: %s is of another network than the node's (uuid %d)", ErrNotAvailable, path, uuid)
 	}
-	if !strings.HasPrefix(e.ClaimPage, "https://") && !strings.HasPrefix(e.ClaimPage, "http://") {
+	plain := !strings.ContainsFunc(e.ClaimPage, func(r rune) bool { return r <= ' ' || r > '~' })
+	if !plain || !strings.HasPrefix(e.ClaimPage, "https://") && !strings.HasPrefix(e.ClaimPage, "http://") {
 		return Addresses{}, fmt.Errorf("%s: claim_page is not a web address", path)
 	}
 	if a, err = (entry{e.Token, e.Exchange, e.Vault, e.USDC, e.ClaimPage}).addresses(); err != nil {

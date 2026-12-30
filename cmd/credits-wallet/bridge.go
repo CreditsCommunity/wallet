@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/CreditsCommunity/wallet/internal/bridge"
+	"github.com/CreditsCommunity/wallet/internal/echo"
 	"github.com/CreditsCommunity/wallet/internal/keys"
 	"github.com/CreditsCommunity/wallet/internal/wallet"
 )
@@ -113,7 +114,7 @@ func (a *app) sendBridge(ctx context.Context, plan *wallet.SendPlan, yes bool, w
 	}
 	fmt.Fprintln(a.out, op.Describe())
 	if op.Kind == wallet.KindBridgeWithdraw {
-		fmt.Fprintf(a.out, "claim it on Polygon: %s\n", plan.Bridge.ClaimPage)
+		fmt.Fprintf(a.out, "claim it on Polygon: %s\n", echo.Terminal(plan.Bridge.ClaimPage))
 	}
 	return nil
 }

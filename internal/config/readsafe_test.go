@@ -31,7 +31,9 @@ func TestReadSafe(t *testing.T) {
 		t.Error(err)
 	}
 	must(os.WriteFile(path, []byte("1234"), 0o600))
-	link := filepath.Join(t.TempDir(), "link")
+	links := filepath.Join(t.TempDir(), "links")
+	must(os.Mkdir(links, 0o700))
+	link := filepath.Join(links, "link")
 	must(os.Symlink(path, link))
 	for _, p := range []string{path, link} {
 		if data, err := ReadSafe(p, 4, "the file"); err != nil || string(data) != "1234" {
@@ -45,6 +47,8 @@ func TestReadSafe(t *testing.T) {
 	refused(path, "the folder of the file")
 	refused(link, "the folder of the file") // the folder of what the link names
 	must(os.Chmod(dir, 0o700))
+	must(os.Chmod(links, 0o777))
+	refused(link, "the folder of the file") // a link that others can change
 	sub := filepath.Join(dir, "sub")
 	must(os.Mkdir(sub, 0o700))
 	refused(sub, "not a regular file")
